@@ -192,19 +192,22 @@ Symptom: `vfox search erlang` does not show a release that exists, or it still s
 Check:
 
 ```shell
+vfox --version                              # before 1.1.1, one cached list serves every USE_PREBUILT_OTP value
 vfox config cache.availableHookDuration     # the cache time; the default is 12h
 ls -l ~/.version-fox/plugin/erlang/.available.cache ~/.vfox/plugin/erlang/.available.cache 2>/dev/null   # with VFOX_HOME set, look in $VFOX_HOME/plugin/erlang instead
 ```
 
 Fix:
 
+If the list belongs to another `USE_PREBUILT_OTP` value, upgrade vfox to 1.1.1 or later with `vfox upgrade`. You do not have to delete the old cache.
+
+If a release is missing, delete the cached list and search again:
+
 ```shell
-vfox config cache.availableHookDuration 0   # no caching while you work
 rm -f ~/.version-fox/plugin/erlang/.available.cache ~/.vfox/plugin/erlang/.available.cache   # or $VFOX_HOME/plugin/erlang/.available.cache when VFOX_HOME is set
 vfox search erlang
 ```
 
-- When you are done, restore the cache with `vfox config cache.availableHookDuration 12h`.
 - The release and macOS lists are updated once a week by a workflow and served through jsDelivr, which keeps its own cache. A release published very recently can be missing until the next update. The Linux prebuilt list is read from Bob's `builds.txt` index directly, so only vfox's own search cache can hold it back.
 
 ## Downloads fail or time out

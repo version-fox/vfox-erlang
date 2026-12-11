@@ -192,19 +192,22 @@ vfox list erlang                                # 已安装和已链接的版本
 检查：
 
 ```shell
+vfox --version                              # 1.1.1 之前，所有 USE_PREBUILT_OTP 值共用一份缓存列表
 vfox config cache.availableHookDuration     # 缓存时间，默认 12h
 ls -l ~/.version-fox/plugin/erlang/.available.cache ~/.vfox/plugin/erlang/.available.cache 2>/dev/null   # 设置了 VFOX_HOME 时，改为查看 $VFOX_HOME/plugin/erlang/.available.cache
 ```
 
 修复：
 
+如果显示的是另一个 `USE_PREBUILT_OTP` 值对应的列表，用 `vfox upgrade` 把 vfox 升级到 1.1.1 或更高版本。旧缓存不用删除。
+
+如果列表里缺少某个版本，删除缓存的列表后重新搜索：
+
 ```shell
-vfox config cache.availableHookDuration 0   # 工作期间不缓存
 rm -f ~/.version-fox/plugin/erlang/.available.cache ~/.vfox/plugin/erlang/.available.cache   # 设置了 VFOX_HOME 时，改为删除 $VFOX_HOME/plugin/erlang/.available.cache
 vfox search erlang
 ```
 
-- 用完之后，用 `vfox config cache.availableHookDuration 12h` 恢复缓存。
 - 正式版本列表和 macOS 列表由工作流每周更新，并通过 jsDelivr 提供，jsDelivr 自己也有缓存。刚刚发布的版本可能要等到下一次更新才会出现。Linux 预编译列表直接读取 Bob 的 `builds.txt` 索引，只会被 vfox 自身的搜索缓存挡住。
 
 ## 下载失败或超时

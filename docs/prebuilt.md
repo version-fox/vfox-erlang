@@ -12,13 +12,9 @@ Prebuilt releases skip compilation. Setting `USE_PREBUILT_OTP` selects the prebu
 
 ## Before you install
 
-Turn off vfox's search cache before you use prebuilt releases. vfox keeps one search cache per plugin, and the cache does not depend on `USE_PREBUILT_OTP`. A list cached from the release list can hide the prebuilt names. vfox calls the plugin only when this cache is stale, so with a warm cache `vfox search` shows the cached list for any `USE_PREBUILT_OTP` value. On Linux, `vfox install` still checks the value.
+Use vfox 1.1.1 or later for prebuilt releases. Check your version with `vfox --version`, and upgrade with `vfox upgrade`.
 
-```shell
-vfox config cache.availableHookDuration 0
-```
-
-`0` means no caching. When you are done, restore the default with `vfox config cache.availableHookDuration 12h`. You can also delete the `plugin/erlang/.available.cache` file in the vfox home directory: `~/.version-fox` or `~/.vfox`, or the directory that `VFOX_HOME` names when it is set. See [source-build.md](source-build.md) for how the home directory is chosen.
+vfox caches search results. Version 1.1.1 keeps a separate list for each value of `USE_PREBUILT_OTP`. Older versions keep one list for all values, so while the cache is warm, `vfox search` can show the release list when you ask for the prebuilt names, and it does not check the value.
 
 ## Linux (Bob)
 

@@ -58,7 +58,7 @@
   "guide3_label": "PREBUILT / UNIX",
   "guide3_title": "Choose a prebuilt installation",
   "guide3_text": "On Ubuntu, select the target distribution. On macOS, any non-empty USE_PREBUILT_OTP value enables prebuilt mode with architecture detection.",
-  "guide3_detail": "Keep USE_PREBUILT_OTP consistent for search and installation. Disable the vfox search cache first.",
+  "guide3_detail": "Keep USE_PREBUILT_OTP consistent for search and installation. Use vfox 1.1.1 or later.",
   "guide3_note": "The Ubuntu example is for Ubuntu 22.04 only. Use the matching distribution value elsewhere; on macOS, use USE_PREBUILT_OTP=true.",
   "faq2_question": "Does the default installation build from source?",
   "faq2_answer": "Linux and macOS build from source by default. Windows uses upstream EXE installers; Unix offers prebuilt modes.",
