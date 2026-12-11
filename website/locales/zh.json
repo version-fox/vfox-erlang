@@ -58,7 +58,7 @@
   "guide3_label": "PREBUILT / UNIX",
   "guide3_title": "选择预编译安装",
   "guide3_text": "Ubuntu 要指定目标发行版；macOS 使用任意非空 USE_PREBUILT_OTP 值启用预编译模式，并自动检测架构。",
-  "guide3_detail": "搜索和安装时保持 USE_PREBUILT_OTP 一致；先关闭 vfox 搜索缓存。",
+  "guide3_detail": "搜索和安装时保持 USE_PREBUILT_OTP 一致；请使用 vfox 1.1.1 或更高版本。",
   "guide3_note": "Ubuntu 示例仅适用于 Ubuntu 22.04。其他系统请使用对应发行版值；macOS 可设置 USE_PREBUILT_OTP=true。",
   "faq2_question": "默认安装是源码构建吗？",
   "faq2_answer": "Linux 和 macOS 默认从源码构建。Windows 使用上游 EXE 安装器；Unix 可选择预编译模式。",

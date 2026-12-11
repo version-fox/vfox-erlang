@@ -99,4 +99,4 @@ USE_PREBUILT_OTP=ubuntu-22.04 vfox install erlang@maint-27
 USE_PREBUILT_OTP=true vfox install erlang@maint-27-latest
 ```
 
-Windows 不提供分支名。预编译搜索需要的缓存设置见 [预编译](prebuilt.md)。
+Windows 不提供分支名。预编译搜索需要的 vfox 版本见 [预编译](prebuilt.md)。

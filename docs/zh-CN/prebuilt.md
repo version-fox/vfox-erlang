@@ -12,13 +12,9 @@
 
 ## 安装之前
 
-使用预编译版本前，先关闭 vfox 的搜索缓存。vfox 每个插件只保存一份搜索缓存，而且这份缓存与 `USE_PREBUILT_OTP` 无关。如果之前缓存了正式版本列表，它会把预编译的名字挡住。vfox 只有在缓存过期时才会调用插件，因此缓存有效时，`vfox search` 会显示缓存的列表，无论 `USE_PREBUILT_OTP` 是什么值。在 Linux 上，`vfox install` 仍会检查该值。
+使用预编译版本需要 vfox 1.1.1 或更高版本。用 `vfox --version` 查看版本，用 `vfox upgrade` 升级。
 
-```shell
-vfox config cache.availableHookDuration 0
-```
-
-`0` 表示不缓存。用完之后可以恢复默认值：`vfox config cache.availableHookDuration 12h`。也可以直接删除 vfox 主目录下的 `plugin/erlang/.available.cache`。主目录为 `~/.version-fox` 或 `~/.vfox`；设置了 `VFOX_HOME` 时，为 `VFOX_HOME` 指定的目录。
+vfox 会缓存搜索结果。1.1.1 按 `USE_PREBUILT_OTP` 的值分别保存列表。更早的版本所有值共用一份列表，因此缓存有效时，`vfox search` 可能在你查预编译名字时显示正式版本列表，也不会检查这个值。
 
 ## Linux（Bob）
 

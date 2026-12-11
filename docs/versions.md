@@ -99,4 +99,4 @@ USE_PREBUILT_OTP=ubuntu-22.04 vfox install erlang@maint-27
 USE_PREBUILT_OTP=true vfox install erlang@maint-27-latest
 ```
 
-Branches are not available on Windows. For the cache setting that prebuilt searches need, see [prebuilt.md](prebuilt.md).
+Branches are not available on Windows. For the vfox version that prebuilt searches need, see [prebuilt.md](prebuilt.md).
