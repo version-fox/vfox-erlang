@@ -256,10 +256,10 @@ local function newer_release(a, b)
     return (a.candidate or 0) > (b.candidate or 0)
 end
 
---- Orders the names of a prebuilt list for `vfox install erlang@latest`, which installs the first
+--- Orders version names for `vfox install erlang@latest`, which installs the first
 --- name: the newest final release, then the release candidates, then the branches (master,
 --- maint-*) in descending string order.
-local function sort_prebuilt_names(names)
+local function sort_version_names(names)
     local releases = {}
     for _, name in ipairs(names) do
         releases[name] = release_of(name)
@@ -302,7 +302,6 @@ function erlang_utils.get_erlang_release_versions()
         return nil, refusal
     end
     local use_prebuilt = erlang_utils.get_config_from_env("USE_PREBUILT_OTP")
-    local prebuilt_list = use_prebuilt ~= nil and (RUNTIME.osType == "darwin" or RUNTIME.osType == "linux")
     -- Bob's names carry the OTP- prefix; the Linux list shows release names without it.
     local bob_names = use_prebuilt ~= nil and RUNTIME.osType == "linux"
     if use_prebuilt and RUNTIME.osType == "darwin" then
@@ -342,14 +341,8 @@ function erlang_utils.get_erlang_release_versions()
             table.insert(names, name)
         end
     end
-    if prebuilt_list then
-        sort_prebuilt_names(names)
-    else
-        -- The generated lists are already in descending string order.
-        table.sort(names, function(a, b)
-            return a > b
-        end)
-    end
+    -- Apply the same ordering to all lists, including the generated default list.
+    sort_version_names(names)
     local result = {}
     for _, name in ipairs(names) do
         table.insert(result, {

@@ -222,6 +222,42 @@ check(
     "release order: " .. table.concat(ordered_names, " ")
 )
 
+-- The default list (also used on Windows) must have the same release order as prebuilt lists.
+-- A newer release candidate must never displace a final release at the head of the list.
+responses[list_url] = {
+    status_code = 200,
+    body = "29.0-rc2\r\n28.5.0.9\n29.0\n30.0-rc1\n28.5.0.11\n29.0-rc10\n28.5.0.10\n",
+}
+for _, os_type in ipairs({ "linux", "darwin", "windows" }) do
+    local default = search_on(os_type, {})
+    local default_names = {}
+    for i, entry in ipairs(default) do
+        default_names[i] = entry.version
+    end
+    check(
+        table.concat(default_names, " ") == "29.0 28.5.0.11 28.5.0.10 28.5.0.9 30.0-rc1 29.0-rc10 29.0-rc2",
+        os_type .. " default release order: " .. table.concat(default_names, " ")
+    )
+end
+
+responses[list_url] = { status_code = 200, body = "29.0-rc2\n29.0-rc10\n" }
+local candidates = search_on("linux", {})
+check(
+    #candidates == 2 and candidates[1].version == "29.0-rc10" and candidates[2].version == "29.0-rc2",
+    "release-candidate-only list orders candidates numerically"
+)
+-- Synthetic slices of the three historical lists from issue #63.
+for _, case in ipairs({
+    { body = "29.0-rc1\n28.3.1\n28.3\n", latest = "28.3.1" },
+    { body = "29.0-rc3\n29.0\n28.5\n", latest = "29.0" },
+    { body = "29.0.1\n29.0-rc3\n29.0\n", latest = "29.0.1" },
+    { body = "29.0\n29.0-rc3\n", latest = "29.0" },
+}) do
+    responses[list_url] = { status_code = 200, body = case.body }
+    check(search_on("linux", {})[1].version == case.latest, "latest should select " .. case.latest)
+end
+responses[list_url] = { status_code = 200, body = "26.2.3\n" }
+
 -- OTP- is only a spelling: 29.1.2 and OTP-29.1.2 name the same release, and branches have none.
 check(erlang_utils.other_release_spelling("29.1.2") == "OTP-29.1.2", "a bare name gets the prefix")
 check(erlang_utils.other_release_spelling("OTP-29.1.2") == "29.1.2", "a prefixed name loses it")
