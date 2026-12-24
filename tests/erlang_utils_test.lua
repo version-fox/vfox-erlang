@@ -464,6 +464,40 @@ check(
 RUNTIME.osType = "linux"
 check(erlang_utils.prebuilt_release_refusal("ubuntu-22.04") == nil, "a supported release has no refusal")
 
+-- Read the merged storage setting through the CLI without trimming path characters.
+local original_popen = io.popen
+local function read_storage(output, exit_status)
+    io.popen = function(command, mode)
+        assert(command == "vfox config storage.sdkPath 2>/dev/null" and mode == "r")
+        return {
+            read = function(_, format)
+                assert(format == "*a")
+                return output
+            end,
+            close = function()
+                return exit_status
+            end,
+        }
+    end
+    return erlang_utils.storage_sdk_path()
+end
+check(read_storage("/opt/sdk dir\n", 0) == "/opt/sdk dir", "reads the configured SDK directory")
+check(read_storage("/opt/sdk\t\n\n", 0) == "/opt/sdk\t\n", "preserves tabs and newlines in paths")
+check(read_storage("\n", 0) == "", "empty config is distinct from unknown")
+check(read_storage("", 0) == nil, "an unsupported config key is unknown")
+check(read_storage("/opt/sdk\n", 1) == nil, "failed query is unknown")
+io.popen = function()
+    error("unsupported")
+end
+check(erlang_utils.storage_sdk_path() == nil, "unavailable subprocess is unknown")
+io.popen = original_popen
+
+local original_storage_sdk_path = erlang_utils.storage_sdk_path
+local storage = { path = "" }
+erlang_utils.storage_sdk_path = function()
+    return storage.path
+end
+
 -- The source install path is <root>/cache/erlang/v-<version>/erlang-<version>. The root is VFOX_HOME when it is set,
 -- and otherwise the vfox directory of HOME: ~/.version-fox when that exists, and ~/.vfox when it does not. The
 -- directories that exist are listed in dirs.
@@ -506,6 +540,19 @@ check(
 )
 check(source_path_on({}, "26.2.3") == nil, "without VFOX_HOME or HOME there is no source path")
 
+storage.path = "/opt/sdk"
+check(
+    source_path_on({ VFOX_HOME = "/opt/vfox home" }, "26.2.3") == "/opt/sdk/erlang/v-26.2.3/erlang-26.2.3",
+    "custom SDK storage replaces the default cache root"
+)
+storage.path = "relative sdk"
+check(source_path_on({ VFOX_HOME = "/opt/vfox home" }, "26.2.3") == nil, "relative path is checked in PostInstall")
+storage.path = "/opt/sdk dir/../sdk"
+check(source_path_on({ VFOX_HOME = "/opt/vfox home" }, "26.2.3") == nil, "defer non-normalized paths")
+storage.path = nil
+check(source_path_on({ VFOX_HOME = "/opt/vfox home" }, "26.2.3") == nil, "unknown config must not guess")
+storage.path = ""
+
 -- configure_path_refusal names every character it finds, in the order of the list.
 check(erlang_utils.configure_path_refusal("/opt/vfox/cache/erlang/v-26.2.3") == nil, "a clean path has no refusal")
 local space_refusal = erlang_utils.configure_path_refusal("/opt/vfox home/erlang")
@@ -541,6 +588,19 @@ check(
 )
 check(source_refusal_on({ VFOX_HOME = "/opt/vfox" }, "26.2.3") == nil, "a clean VFOX_HOME is not refused")
 check(source_refusal_on({}, "26.2.3") == nil, "without a root there is no refusal here; PostInstall checks the path")
+storage.path = "/opt/sdk"
+check(source_refusal_on({ VFOX_HOME = "/opt/vfox home" }, "26.2.3") == nil, "clean override is not refused")
+storage.path = "/opt/sdk dir"
+local custom_refusal = source_refusal_on({ VFOX_HOME = "/opt/vfox" }, "26.2.3")
+check(
+    custom_refusal ~= nil
+        and string.find(custom_refusal, "Set storage.sdkPath", 1, true) ~= nil
+        and string.find(custom_refusal, "VFOX_HOME", 1, true) == nil,
+    "custom override refusal names the real setting: " .. tostring(custom_refusal)
+)
+storage.path = nil
+check(source_refusal_on({ VFOX_HOME = "/opt/vfox home" }, "26.2.3") == nil, "unknown setting defers the refusal")
+erlang_utils.storage_sdk_path = original_storage_sdk_path
 erlang_utils.directory_exists = original_directory_exists
 
 -- A bad USE_PREBUILT_OTP is refused by check_version_listed, whether or not the list can be read. It is not

@@ -31,18 +31,19 @@ Fix:
 
 ## The source build stops before configure, naming a character in the install path
 
-Symptom: `vfox install` stops before the download starts, with `The Erlang/OTP install path ... contains an apostrophe, which OTP's configure cannot take.` A space, a tab, a newline, a double quote, a dollar sign or a backtick is reported in the same way. No Lua stack traceback follows the message.
+Symptom: `vfox install` stops before running `configure` (normally before downloading), with `The Erlang/OTP install path ... contains an apostrophe, which OTP's configure cannot take.` A space, a tab, a newline, a double quote, a dollar sign or a backtick is reported in the same way. If the effective SDK path cannot be determined before downloading, the check runs in PostInstall and a Lua stack traceback may follow.
 
 Check:
 
 ```shell
-echo "$VFOX_HOME"                      # the install path is under VFOX_HOME when it is set
+vfox config storage.sdkPath             # if nonempty, this overrides VFOX_HOME/cache
+echo "$VFOX_HOME"                      # the default root when storage.sdkPath is unset
 ls -d ~/.version-fox ~/.vfox 2>/dev/null   # when VFOX_HOME is unset, ~/.version-fox is used if it exists, else ~/.vfox
 ```
 
 Fix:
 
-- Set `VFOX_HOME` to a directory whose path has none of these characters, then install again, for example `export VFOX_HOME=/opt/vfox`. The directory must be writable.
+- If `storage.sdkPath` is configured, change it to a writable directory with none of these characters (for example `vfox config storage.sdkPath /opt/vfox-sdks`). Otherwise, set `VFOX_HOME` to such a directory (for example `export VFOX_HOME=/opt/vfox`). Then install again.
 - The check applies to source builds only. The Windows installer and the prebuilt packages do not run `configure`.
 
 ## Prebuilt install fails with 404, or the version is not found

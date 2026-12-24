@@ -19,6 +19,11 @@ local test = require("vfox.test")
 local plugin = test.load({ os = "linux", arch = "amd64", env = {} })
 local erlang_utils = require("erlang_utils")
 
+local storage = { path = "" }
+erlang_utils.storage_sdk_path = function()
+    return storage.path
+end
+
 -- The version list is read over the network, so the checks use a fixed list. list_state counts the reads,
 -- and failure makes a read fail, as on a machine without a network: the read returns nil and the reason. It is a
 -- table for the same reason as the counter below.
@@ -384,6 +389,24 @@ check(
     "an existing ~/.version-fox is the root that is checked: " .. table.concat(legacy_printed, " | ")
 )
 legacy_dirs["/home/jane doe/.version-fox"] = nil
+
+storage.path = "/opt/sdk"
+result = pre_install({ VFOX_HOME = "/opt/vfox home" }, "26.2.3", "linux", "amd64")
+check(result ~= nil and result.url ~= nil, "a clean storage override must not refuse the default home")
+storage.path = "/opt/sdk dir"
+local custom_refused, custom_printed = pre_install_printed({ VFOX_HOME = "/opt/vfox" }, "26.2.3", "linux", "amd64")
+check(
+    custom_refused == nil
+        and printed_has(custom_printed, "/opt/sdk dir/erlang/v-26.2.3/erlang-26.2.3 contains a space")
+        and printed_has(custom_printed, "Set storage.sdkPath")
+        and not printed_has(custom_printed, "VFOX_HOME")
+        and not printed_has(custom_printed, "Download Erlang/OTP from"),
+    "a bad storage override is refused before the download"
+)
+storage.path = nil
+result = pre_install({ VFOX_HOME = "/opt/vfox home" }, "26.2.3", "linux", "amd64")
+check(result ~= nil and result.url ~= nil, "unknown config must defer to PostInstall")
+storage.path = ""
 
 -- Paths that configure can take are not refused, and neither are the installs that do not run configure.
 result = pre_install({ VFOX_HOME = "/opt/vfox" }, "26.2.3", "linux", "amd64")

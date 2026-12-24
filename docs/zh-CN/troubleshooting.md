@@ -31,18 +31,19 @@ brew list --versions autoconf libxslt fop wxwidgets openssl@3
 
 ## 源码构建在 configure 之前停止，并指出安装路径中的字符
 
-症状：`vfox install` 在下载开始之前停止，并报告 `The Erlang/OTP install path ... contains an apostrophe, which OTP's configure cannot take.`。空格、制表符、换行符、双引号、美元符号或反引号也会以同样的方式报告。这条信息之后不再打印 Lua 堆栈回溯。
+症状：`vfox install` 在运行 `configure` 前停止（通常在下载之前），并报告 `The Erlang/OTP install path ... contains an apostrophe, which OTP's configure cannot take.`。空格、制表符、换行符、双引号、美元符号或反引号也会以同样的方式报告。如果下载前无法确定实际 SDK 路径，则在 PostInstall 中检查，可能仍会打印 Lua 堆栈回溯。
 
 检查：
 
 ```shell
-echo "$VFOX_HOME"                      # 设置了 VFOX_HOME 时，安装路径位于其下
+vfox config storage.sdkPath             # 非空时覆盖 VFOX_HOME/cache
+echo "$VFOX_HOME"                      # 未设置 storage.sdkPath 时的默认根目录
 ls -d ~/.version-fox ~/.vfox 2>/dev/null   # 未设置 VFOX_HOME 时，若存在 ~/.version-fox 则使用它，否则使用 ~/.vfox
 ```
 
 修复：
 
-- 把 `VFOX_HOME` 设为路径中不含这些字符的目录，然后重新安装，例如 `export VFOX_HOME=/opt/vfox`。该目录需要可写。
+- 若已配置 `storage.sdkPath`，将其设为不含这些字符的可写目录（例如 `vfox config storage.sdkPath /opt/vfox-sdks`）；否则设置 `VFOX_HOME`（例如 `export VFOX_HOME=/opt/vfox`），然后重新安装。
 - 这项检查只针对源码构建。Windows 安装器和预编译包不运行 `configure`，不受影响。
 
 ## 预编译安装返回 404，或找不到版本

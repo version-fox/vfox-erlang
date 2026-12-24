@@ -17,6 +17,9 @@
 package linux
 
 import (
+	"os"
+	"path/filepath"
+	"strings"
 	"testing"
 
 	"github.com/version-fox/vfox-erlang/tests/e2e/common"
@@ -31,7 +34,23 @@ func TestLinuxSourceInstall(t *testing.T) {
 	}
 	version := erlangVersion()
 	sb := common.NewSandbox(t)
+	// Issue #64: a clean SDK override makes a space in VFOX_HOME irrelevant to
+	// configure. A bad override must be refused before any download starts.
+	sb.VfoxHome = filepath.Join(sb.Root, "vfox home")
+	badSDK := filepath.Join(sb.Root, "sdk dir")
+	cleanSDK := filepath.Join(sb.Root, "sdk")
+	for _, dir := range []string{sb.VfoxHome, badSDK, cleanSDK} {
+		if err := os.MkdirAll(dir, 0o755); err != nil {
+			t.Fatal(err)
+		}
+	}
 	common.AddPlugin(t, sb, common.PluginZip(t, t.TempDir()), "erlang")
+	common.Vfox(t, sb, "config", "storage.sdkPath", badSDK)
+	out, err := common.VfoxOutput(sb, "install", "-y", "erlang@master")
+	if err == nil || !strings.Contains(out, "Set storage.sdkPath") || strings.Contains(out, "Download Erlang/OTP from") {
+		t.Fatalf("bad storage override must be refused before download: %v\n%s", err, out)
+	}
+	common.Vfox(t, sb, "config", "storage.sdkPath", cleanSDK)
 
 	flags := common.MakeFlags()
 	t.Logf("building erlang@%s from source with MAKEFLAGS=%s", version, flags)
