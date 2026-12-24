@@ -29,7 +29,7 @@ The list depends on the mode:
 - Without `USE_PREBUILT_OTP`, the list is the release list in `assets/versions.txt`, which the plugin reads through jsDelivr.
 - With `USE_PREBUILT_OTP` set, the list is the prebuilt list for the platform: the list of the Ubuntu release it names on Linux, and the macOS list on macOS. See [prebuilt.md](prebuilt.md).
 
-`vfox install erlang@latest` installs the first name in the list. With `USE_PREBUILT_OTP` set, that is the newest final release, then the release candidates, then the branches.
+`vfox install erlang@latest` installs the first name in the list. Both the default and prebuilt lists put final releases first (newest by version number), followed by release candidates and then any branch names.
 
 vfox caches search results for 12 hours by default. If the list looks outdated, see [troubleshooting.md](troubleshooting.md).
 
