@@ -451,9 +451,35 @@ local CONFIGURE_PATH_PROBLEMS = {
     { "\n", "a newline" },
 }
 
+--- Reads the effective SDK storage override through vfox itself, rather than duplicating its YAML
+--- parsing or shared/user configuration precedence. Empty means unset; nil means unknown (for
+--- example, an older vfox or a different plugin host without the CLI on PATH).
+function erlang_utils.storage_sdk_path()
+    if io.popen == nil then
+        return nil
+    end
+    local ok, value = pcall(function()
+        local handle = io.popen("vfox config storage.sdkPath 2>/dev/null", "r")
+        if handle == nil then
+            return nil
+        end
+        local output = handle:read("*a")
+        local status = handle:close()
+        if (status ~= 0 and status ~= true) or type(output) ~= "string" or string.sub(output, -1) ~= "\n" then
+            return nil
+        end
+        -- Strip only the CLI's final newline; spaces, tabs and newlines in the path itself matter.
+        return string.sub(output, 1, -2)
+    end)
+    if ok then
+        return value
+    end
+    return nil
+end
+
 --- Returns the refusal for a source build whose install path holds one of the characters above, or nil. Without the
 --- check the build fails part way through, or it configures a different directory.
-function erlang_utils.configure_path_refusal(path)
+function erlang_utils.configure_path_refusal(path, setting)
     local found = {}
     for _, problem in ipairs(CONFIGURE_PATH_PROBLEMS) do
         if string.find(path, problem[1], 1, true) ~= nil then
@@ -463,11 +489,21 @@ function erlang_utils.configure_path_refusal(path)
     if #found == 0 then
         return nil
     end
+    if setting == nil then
+        local storage = erlang_utils.storage_sdk_path()
+        if storage == nil then
+            setting = "storage.sdkPath (if configured), otherwise VFOX_HOME"
+        else
+            setting = storage == "" and "VFOX_HOME" or "storage.sdkPath"
+        end
+    end
     return "The Erlang/OTP install path "
         .. path
         .. " contains "
         .. table.concat(found, " and ")
-        .. ", which OTP's configure cannot take. Set VFOX_HOME to a path without spaces, tabs, newlines,"
+        .. ", which OTP's configure cannot take. Set "
+        .. setting
+        .. " to a path without spaces, tabs, newlines,"
         .. " apostrophes, double quotes, dollar signs or backticks, then install again."
 end
 
@@ -495,25 +531,41 @@ function erlang_utils.vfox_root()
     return home .. "/.vfox"
 end
 
---- Returns the install path of a source build of version, as vfox gives it:
---- <root>/cache/erlang/v-<version>/erlang-<version>. Returns nil when the root cannot be computed.
+--- Predicts the source install path and the setting controlling it. Do not guess when the effective
+--- config is unknown or a configured relative/non-normalized path could differ from the actual path.
+--- PostInstall checks the real path supplied by the host regardless of this prediction.
 function erlang_utils.source_install_path(version)
-    local root = erlang_utils.vfox_root()
-    if root == nil then
+    local storage = erlang_utils.storage_sdk_path()
+    if storage == nil then
         return nil
     end
-    return root .. "/cache/erlang/v-" .. version .. "/erlang-" .. version
+    local root, setting
+    if storage == "" then
+        root = erlang_utils.vfox_root()
+        if root == nil then
+            return nil
+        end
+        root = root .. "/cache"
+        setting = "VFOX_HOME"
+    else
+        if string.sub(storage, 1, 1) ~= "/" or string.find(storage .. "/", "/../", 1, true) then
+            return nil
+        end
+        root = without_trailing_slashes(storage)
+        setting = "storage.sdkPath"
+    end
+    return root .. "/erlang/v-" .. version .. "/erlang-" .. version, setting
 end
 
 --- Returns the refusal for a source build of version whose install path holds a character that configure cannot
 --- take, or nil. PreInstall calls it before the download. When the path cannot be computed there is no refusal, and
 --- PostInstall checks the path that vfox gives the install.
 function erlang_utils.source_path_refusal(version)
-    local path = erlang_utils.source_install_path(version)
+    local path, setting = erlang_utils.source_install_path(version)
     if path == nil then
         return nil
     end
-    return erlang_utils.configure_path_refusal(path)
+    return erlang_utils.configure_path_refusal(path, setting)
 end
 
 return erlang_utils

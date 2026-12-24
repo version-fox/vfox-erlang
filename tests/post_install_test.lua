@@ -19,6 +19,12 @@ local test = require("vfox.test")
 -- of executed.
 local plugin = test.load({ os = "linux", arch = "amd64", env = {} })
 
+local erlang_utils = require("erlang_utils")
+local storage = { path = "" }
+erlang_utils.storage_sdk_path = function()
+    return storage.path
+end
+
 -- The recorded commands live in a table field, not in a local that the closures assign: after an error
 -- unwinds through pcall, gopher-lua can show a stale value for such a local.
 local recorded = { commands = {} }
@@ -132,6 +138,29 @@ for _, case in ipairs({
         "install path refused for " .. case[2] .. ": " .. tostring(reason)
     )
 end
+
+storage.path = "/opt/sdk dir"
+local refused, reason = pcall(run_post_install, "linux", "amd64", {}, {
+    sdkInfo = { erlang = { path = "/opt/sdk dir/erlang/v-26.2.3/erlang-26.2.3", version = "26.2.3" } },
+})
+check(
+    not refused
+        and string.find(tostring(reason), "Set storage.sdkPath", 1, true) ~= nil
+        and string.find(tostring(reason), "VFOX_HOME", 1, true) == nil
+        and #recorded.commands == 0,
+    "the actual configured path is refused with the correct setting"
+)
+storage.path = nil
+refused, reason = pcall(run_post_install, "linux", "amd64", {}, {
+    sdkInfo = { erlang = { path = "/opt/sdk dir/erlang/v-26.2.3/erlang-26.2.3", version = "26.2.3" } },
+})
+check(
+    not refused
+        and string.find(tostring(reason), "storage.sdkPath (if configured), otherwise VFOX_HOME", 1, true) ~= nil
+        and #recorded.commands == 0,
+    "unknown config still checks the actual path without guessing the setting"
+)
+storage.path = ""
 
 -- A prebuilt install runs its Install script in a path with a space, and that works. Only source builds refuse one.
 run_post_install("linux", "amd64", { USE_PREBUILT_OTP = "ubuntu-22.04" }, {

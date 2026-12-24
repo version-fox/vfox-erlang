@@ -6,7 +6,10 @@ What changed in each release, as a user notices it. For published versions, the 
 
 ## Unreleased
 
-No changes yet.
+### Fixed
+
+- Default release lists now use numeric, final-release-first ordering, so `erlang@latest` selects a stable release when available. (#63)
+- Source installs respect `storage.sdkPath` when validating the installation path and name the correct setting in the refusal. If the effective config is unavailable, the actual path is checked in PostInstall. (#64)
 
 ## 1.2.8 (2026-11-25)
 
