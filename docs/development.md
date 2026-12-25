@@ -83,11 +83,12 @@ vfox add --source https://github.com/version-fox/vfox-erlang/archive/refs/heads/
 Build the documentation site locally:
 
 ```shell
-python3 website/build.py --output /tmp/vfox-erlang-site
-python3 -m http.server 8080 --directory /tmp/vfox-erlang-site
+python3 website/build.py
+python3 -m unittest discover -s website
+npx --yes http-server@14.1.1 _site -a 127.0.0.1 -p 8080 -c-1
 ```
 
-The Chinese pages are at `http://localhost:8080/` and the English pages at `http://localhost:8080/en/`. The build reads the plugin version and the minimum vfox version from `metadata.lua`. The GitHub Pages workflow builds pull requests, deploys `main`, and refreshes the site after a successful release. See [website/README.md](../website/README.md).
+The Chinese pages are at `http://127.0.0.1:8080/` and the English pages at `http://127.0.0.1:8080/en/`. The build reads the plugin version and the minimum vfox version from `metadata.lua`. The GitHub Pages workflow builds pull requests, deploys `main`, and refreshes the site after a successful release. The preview server supports byte ranges for seeking. See [website/README.md](../website/README.md) for caption edits and video regeneration.
 
 ## Releasing
 
