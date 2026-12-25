@@ -12,11 +12,12 @@
   "mise_prepare_code": "mise ls-remote vfox:version-fox/vfox-erlang",
   "mise_install_code": "mise use -g vfox:version-fox/vfox-erlang@26.2.3",
   "mise_run_code": "mise exec -- erl -version",
-  "project_code": "eval \"$(vfox activate bash)\"\nvfox use -p erlang@26.2.3\nvfox exec erlang -- erl -version",
+  "project_code": "eval \"$(vfox activate bash)\"\nvfox use -p erlang@26.2.3\nvfox current erlang\nvfox exec erlang -- erl -version",
   "extra_code": "MAKEFLAGS=-j4 OTP_CONFIGURE_ARGS=\"--enable-jit --enable-kernel-poll\" vfox install erlang@26.2.3",
   "special_code": "USE_PREBUILT_OTP=ubuntu-22.04 vfox search erlang\nUSE_PREBUILT_OTP=ubuntu-22.04 vfox install erlang@26.2.3",
-  "special_shell": "Bash",
+  "special_shell": "Ubuntu 22.04",
   "linux_hint": "autoconf · m4 · ncurses · OpenSSL",
   "macos_hint": "brew install autoconf libxslt fop wxwidgets openssl",
-  "terminal_code": "$ vfox install erlang@26.2.3\n$ vfox exec erlang@26.2.3 -- erl -version"
+  "link_code": "vfox link --detect erlang\nvfox list erlang",
+  "macos_code": "USE_PREBUILT_OTP=true vfox search erlang\nUSE_PREBUILT_OTP=true vfox install erlang@26.2.3"
 }
