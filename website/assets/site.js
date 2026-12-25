@@ -57,7 +57,7 @@ selectManager(tabs[0]);
 const video = document.querySelector(".tour video");
 const play = document.querySelector(".play");
 const transcript = document.querySelector(".transcript");
-if (video.canPlayType("video/mp4")) {
+if ([...video.querySelectorAll("source")].some(source => video.canPlayType(source.type))) {
   video.controls = false;
   play.hidden = false;
   // WebKit may leave both tracks off despite the page-language default.

@@ -66,11 +66,12 @@ def build(destination, base_url=None):
     config = json.loads((ROOT / "site.json").read_text(encoding="utf-8"))
     timeline = (ROOT / "tour.json").read_bytes()
     tour = json.loads(timeline)
-    # The renderer embeds the timeline digest in the MP4 comment. Caption-only
+    # The renderer embeds the timeline digest in both videos. Caption-only
     # edits live in locales/ and never require a video re-encode.
     marker = b"tour.json:" + hashlib.sha256(timeline).hexdigest().encode("ascii")
-    if marker not in (ROOT / "assets" / "tour.mp4").read_bytes():
-        raise ValueError("Video and tour.json differ. Run node website/render-tour.js")
+    for video in ("tour.mp4", "tour.webm"):
+        if marker not in (ROOT / "assets" / video).read_bytes():
+            raise ValueError(f"{video} and tour.json differ. Run node website/render-tour.js")
     if not (ROOT / "assets" / "tour.webp").stat().st_size:
         raise ValueError("Missing video poster")
     default_url = config.pop("site_url")

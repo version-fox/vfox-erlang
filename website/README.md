@@ -26,7 +26,7 @@ The silent animation shows a macOS prebuilt install with vfox 1.1.1 and OTP 26.2
 
 For translations, change the `tour_<id>` messages in both locales and run the normal build. It generates the two WebVTT files and both transcripts from the same timeline.
 
-For changes to commands, outputs, chapter boundaries or artwork, edit `tour.json` or `render-tour.js`. Times are whole seconds from zero. Verify the example in a fresh project first. Regeneration alone needs Node.js 22+, FFmpeg with libx264 and the canvas package. Run from the repository root with the local dependency under the ignored .tour-tools directory.
+For changes to commands, outputs, chapter boundaries or artwork, edit `tour.json` or `render-tour.js`. Times are whole seconds from zero. Verify the example in a fresh project first. Regeneration alone needs Node.js 22+, FFmpeg with libx264 and libvpx-vp9 and the canvas package. Run from the repository root with the local dependency under the ignored .tour-tools directory.
 
 ```sh
 npm install --prefix .tour-tools --no-save --no-package-lock @napi-rs/canvas@0.1.80
@@ -34,6 +34,6 @@ NODE_PATH="$PWD/.tour-tools/node_modules" node website/render-tour.js
 python3 website/build.py
 ```
 
-Commit the updated MP4 and WebP in `website/assets/` with the source changes. The MP4 comment carries the SHA-256 of `tour.json`. A stale recording fails the build. Check the poster, both caption choices, each chapter jump and the final frame at desktop and mobile widths. The original Erlang logo stays in `assets/logo.svg` with its source in `assets/LOGO-SOURCE.txt`.
+Commit the updated MP4, WebM and WebP in `website/assets/` with the source changes. Browsers without H.264 support can play the VP9 WebM. Both video files carry the SHA-256 of `tour.json` in their metadata. A stale recording fails the build. Check the poster, both caption choices, each chapter jump and the final frame at desktop and mobile widths. The original Erlang logo stays in `assets/logo.svg` with its source in `assets/LOGO-SOURCE.txt`.
 
 The Pages workflow builds pull requests, deploys the default branch and refreshes from trusted main after a successful plugin publication, including tag releases.

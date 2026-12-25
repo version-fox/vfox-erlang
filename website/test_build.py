@@ -28,6 +28,7 @@ import build
 class MediaTags(HTMLParser):
     def __init__(self):
         super().__init__()
+        self.sources = []
         self.tracks = {}
         self.starts = []
 
@@ -35,6 +36,8 @@ class MediaTags(HTMLParser):
         attrs = dict(attrs)
         if tag == "video":
             self.video = attrs
+        elif tag == "source":
+            self.sources.append(attrs)
         elif tag == "track":
             self.tracks[attrs["srclang"]] = attrs
         elif tag == "time":
@@ -60,8 +63,15 @@ class TourTests(unittest.TestCase):
                 self.assertEqual(media.video["preload"], "none")
                 self.assertIn("controls", media.video)
                 self.assertNotIn("autoplay", media.video)
-                for kind in ("src", "poster"):
-                    self.assertTrue((directory / media.video[kind]).is_file())
+                self.assertTrue((directory / media.video["poster"]).is_file())
+                self.assertNotIn("src", media.video, "A video src would disable codec fallback")
+                self.assertEqual(
+                    [source["type"] for source in media.sources],
+                    ['video/mp4; codecs="avc1.64001f"', 'video/webm; codecs="vp9"'],
+                )
+                for source, name in zip(media.sources, ("tour.mp4", "tour.webm"), strict=True):
+                    self.assertEqual((directory / source["src"]).resolve(), self.site / "assets" / name)
+                    self.assertTrue((directory / source["src"]).is_file())
                 self.assertEqual(set(media.tracks), {"zh-CN", "en"})
                 self.assertEqual([key for key, attrs in media.tracks.items() if "default" in attrs], [lang])
                 for attrs in media.tracks.values():

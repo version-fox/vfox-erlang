@@ -135,12 +135,15 @@ async function render() {
   const logo = await loadImage(join(assets, "logo.svg"));
   cover(logo, 2);
   const poster = canvas.toBuffer("image/webp", 92);
-  const temporary = join(assets, "tour.partial.mp4");
+  const temporary = ext => join(__dirname, "tour.partial." + ext);
+  const shared = ["-pix_fmt", "yuv420p", "-g", String(2 * fps), "-metadata", "comment=tour.json:" + source];
   const encoder = spawn("ffmpeg", [
     "-loglevel", "error", "-y", "-f", "rawvideo", "-pixel_format", "rgba",
     "-video_size", "1280x720", "-framerate", String(fps), "-i", "-",
-    "-c:v", "libx264", "-crf", "19", "-pix_fmt", "yuv420p", "-g", String(2 * fps),
-    "-movflags", "+faststart", "-metadata", "comment=tour.json:" + source, temporary
+    ...shared, "-c:v", "libx264", "-profile:v", "high", "-level:v", "3.1",
+    "-crf", "19", "-movflags", "+faststart", temporary("mp4"),
+    ...shared, "-c:v", "libvpx-vp9", "-crf", "32", "-b:v", "0", "-row-mt", "1",
+    "-threads", "4", "-cpu-used", "3", temporary("webm")
   ], { stdio: ["pipe", "inherit", "inherit"] });
   const done = once(encoder, "close");
   for (let frame = 0; frame < duration * fps; frame++) {
@@ -153,7 +156,7 @@ async function render() {
   encoder.stdin.end();
   const [status] = await done;
   if (status !== 0) throw new Error("FFmpeg failed");
-  renameSync(temporary, join(assets, "tour.mp4"));
+  for (const ext of ["mp4", "webm"]) renameSync(temporary(ext), join(assets, "tour." + ext));
   writeFileSync(join(assets, "tour.webp"), poster);
 }
 
