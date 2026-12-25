@@ -53,6 +53,44 @@ for (const tab of tabs) {
 }
 selectManager(tabs[0]);
 
+// Keep native playback and a readable transcript when JavaScript is disabled.
+const video = document.querySelector(".tour video");
+const play = document.querySelector(".play");
+const transcript = document.querySelector(".transcript");
+if ([...video.querySelectorAll("source")].some(source => video.canPlayType(source.type))) {
+  video.controls = false;
+  play.hidden = false;
+  // WebKit may leave both tracks off despite the page-language default.
+  video.addEventListener("loadedmetadata", () => {
+    if (![...video.textTracks].some(track => track.mode === "showing")) {
+      video.querySelector("track[default]").track.mode = "showing";
+    }
+  }, { once: true });
+
+  function startAt(seconds) {
+    play.hidden = true;
+    video.controls = true;
+    // Seeking exactly to a shared cue boundary can leave both cues active in Chrome.
+    video.currentTime = seconds === 0 ? 0 : seconds + 0.04;
+    // A browser can decline play(). Leave its native controls available.
+    video.play().catch(() => {});
+    video.focus({ preventScroll: true });
+  }
+
+  play.addEventListener("click", () => startAt(0));
+  for (const time of transcript.querySelectorAll("time")) {
+    const button = document.createElement("button");
+    button.type = "button";
+    button.setAttribute("aria-label", transcript.dataset.seekLabel + " " + time.textContent);
+    button.textContent = time.textContent;
+    button.addEventListener("click", () => {
+      startAt(Number(time.dataset.seconds));
+      video.scrollIntoView({ block: "nearest" });
+    });
+    time.replaceChildren(button);
+  }
+}
+
 for (const button of document.querySelectorAll(".copy-button")) {
   button.addEventListener("click", async () => {
     const code = button.closest(".command-block").querySelector("code").textContent;

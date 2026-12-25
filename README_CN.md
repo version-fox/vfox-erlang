@@ -14,6 +14,8 @@
 
 ## 快速开始
 
+[观看 36 秒的 macOS 演示](https://version-fox.github.io/vfox-erlang/#tour)，了解如何安装预编译包、固定项目版本并验证运行环境。视频提供中英文字幕和分步命令。
+
 ```shell
 # 1. 添加插件
 vfox add erlang

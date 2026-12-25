@@ -21,5 +21,8 @@
 available.cache
 .available.cache
 _site/
+.tour-tools/
+website/tour.partial.mp4
+website/tour.partial.webm
 __pycache__/
 .ruff_cache/

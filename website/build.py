@@ -15,6 +15,7 @@
 """Build the bilingual documentation site using Python's standard library."""
 
 import argparse
+import hashlib
 import html
 import json
 import re
@@ -31,8 +32,48 @@ def render(template, messages):
     return TOKEN.sub(lambda m: html.escape(messages[m[1]], quote=True), template)
 
 
+def timestamp(seconds):
+    return f"{seconds // 60:02}:{seconds % 60:02}"
+
+
+def build_tour(tour, messages, track):
+    """Use the same cue boundaries for captions and the seekable HTML transcript."""
+    cues = ["WEBVTT\n"]
+    rows = []
+    steps = tour["steps"]
+    if not steps or steps[0]["at"] != 0:
+        raise ValueError("The first chapter must start at zero")
+    for step, following in zip(steps, steps[1:] + [{"at": tour["duration"]}], strict=True):
+        start, end = step["at"], following["at"]
+        if not start < end:
+            raise ValueError("Chapter times must increase and fit the video")
+        caption = messages.pop("tour_" + step["id"])
+        if not caption.strip() or "\n" in caption:
+            raise ValueError("Each chapter needs a single non-empty caption")
+        label = timestamp(start)
+        cues.append(f"00:{label}.000 --> 00:{timestamp(end)}.000\n{html.escape(caption, quote=False)}\n")
+        command = "\n".join(step["commands"])
+        code = f"<pre><code>{html.escape(command)}</code></pre>" if command else ""
+        rows.append(
+            f'<li><time datetime="PT{start}S" data-seconds="{start}">{label}</time>'
+            f"<div>{html.escape(caption)}{code}</div></li>"
+        )
+    track.write_text("\n".join(cues), encoding="utf-8")
+    return "\n".join(rows)
+
+
 def build(destination, base_url=None):
     config = json.loads((ROOT / "site.json").read_text(encoding="utf-8"))
+    timeline = (ROOT / "tour.json").read_bytes()
+    tour = json.loads(timeline)
+    # The renderer embeds the timeline digest in both videos. Caption-only
+    # edits live in locales/ and never require a video re-encode.
+    marker = b"tour.json:" + hashlib.sha256(timeline).hexdigest().encode("ascii")
+    for video in ("tour.mp4", "tour.webm"):
+        if marker not in (ROOT / "assets" / video).read_bytes():
+            raise ValueError(f"{video} and tour.json differ. Run node website/render-tour.js")
+    if not (ROOT / "assets" / "tour.webp").stat().st_size:
+        raise ValueError("Missing video poster")
     default_url = config.pop("site_url")
     base_url = (base_url or default_url).rstrip("/")
     parts = urlsplit(base_url)
@@ -54,9 +95,14 @@ def build(destination, base_url=None):
         copy_data = json.dumps({key: messages[key] for key in ("copy", "copied", "copy_error")}, ensure_ascii=False)
         messages.pop("copied")
         messages.pop("copy_error")
+        transcript = build_tour(tour, messages, destination / "assets" / f"tour-{locale}.vtt")
         messages.update(
             config,
             lang=lang,
+            locale=locale,
+            other_locale="zh" if route else "en",
+            tour_duration=timestamp(tour["duration"]),
+            docs_url=config["repo_url"] + "/blob/main/docs/" + ("" if route else "zh-CN/"),
             version=version,
             copy_data=copy_data,
             asset_prefix="../" if route else "",
@@ -67,7 +113,7 @@ def build(destination, base_url=None):
         )
         if set(messages) != keys:
             raise ValueError(f"{locale}: missing {keys - set(messages)}, unused {set(messages) - keys}")
-        rendered = render(template, messages)
+        rendered = render(template, messages).replace("<!-- transcript -->", transcript)
         output = destination / route
         output.mkdir(parents=True, exist_ok=True)
         (output / "index.html").write_text(rendered, encoding="utf-8")

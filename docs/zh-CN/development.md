@@ -83,11 +83,12 @@ vfox add --source https://github.com/version-fox/vfox-erlang/archive/refs/heads/
 在本地构建文档网站：
 
 ```shell
-python3 website/build.py --output /tmp/vfox-erlang-site
-python3 -m http.server 8080 --directory /tmp/vfox-erlang-site
+python3 website/build.py
+python3 -m unittest discover -s website
+npx --yes http-server@14.1.1 _site -a 127.0.0.1 -p 8080 -c-1
 ```
 
-中文页面在 `http://localhost:8080/`，英文页面在 `http://localhost:8080/en/`。构建时从 `metadata.lua` 读取插件版本和最低 vfox 版本。GitHub Pages 工作流会为 Pull Request 构建网站、部署 `main`，并在发布成功后刷新网站。见 [website/README.md](../../website/README.md)。
+中文页面在 `http://127.0.0.1:8080/`，英文页面在 `http://127.0.0.1:8080/en/`。构建时从 `metadata.lua` 读取插件版本和最低 vfox 版本。GitHub Pages 工作流会为 Pull Request 构建网站、部署 `main`，并在发布成功后刷新网站。预览服务器支持按字节范围请求视频，便于测试章节跳转。字幕编辑和视频生成步骤见 [website/README.md](../../website/README.md)。
 
 ## 发布
 
