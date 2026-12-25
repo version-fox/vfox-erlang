@@ -1,0 +1,47 @@
+{
+  "duration": 36,
+  "steps": [
+    {
+      "at": 0,
+      "id": "intro",
+      "title": "Erlang/OTP",
+      "commands": [],
+      "output": []
+    },
+    {
+      "at": 4,
+      "id": "add",
+      "title": "vfox add",
+      "commands": ["vfox add erlang"],
+      "output": ["Add erlang plugin successfully!"]
+    },
+    {
+      "at": 9,
+      "id": "install",
+      "title": "vfox install",
+      "commands": ["USE_PREBUILT_OTP=true \\", "  vfox install erlang@26.2.3"],
+      "output": ["Install erlang@26.2.3 success!"]
+    },
+    {
+      "at": 16,
+      "id": "project",
+      "title": "vfox use -p",
+      "commands": ["eval \"$(vfox activate bash)\"", "vfox use -p erlang@26.2.3"],
+      "output": ["Now using erlang@26.2.3."]
+    },
+    {
+      "at": 23,
+      "id": "current",
+      "title": "vfox current",
+      "commands": ["vfox current erlang"],
+      "output": ["-> 26.2.3"]
+    },
+    {
+      "at": 28,
+      "id": "check",
+      "title": "erl -version",
+      "commands": ["vfox exec erlang -- erl -version"],
+      "output": ["Erlang (SMP,ASYNC_THREADS) (BEAM)", "emulator version 14.2.3"]
+    }
+  ]
+}
