@@ -127,13 +127,14 @@ function erlang_utils.is_windows()
     return RUNTIME ~= nil and RUNTIME.osType == "windows"
 end
 
---- Returns the file name of the official Windows installer of a release, given its bare version. amd64 has the
---- 64-bit installer. Every other architecture gets the 32-bit one.
+-- Search and download must select the same installer. arm64 uses the 32-bit build under emulation.
+local function windows_build(arch)
+    return arch == "amd64" and "win64" or "win32"
+end
+
+--- Returns the file name of the official Windows installer of a release, given its bare version.
 function erlang_utils.windows_installer_name(version, arch)
-    if arch == "amd64" then
-        return "otp_win64_" .. version .. ".exe"
-    end
-    return "otp_win32_" .. version .. ".exe"
+    return "otp_" .. windows_build(arch) .. "_" .. version .. ".exe"
 end
 
 --- Returns the path separator of the platform vfox runs on.
@@ -292,7 +293,7 @@ end
 --- Returns the versions that `vfox search` lists, with the SHA-256 that builds.txt publishes for each build when there
 --- is one. When the list cannot be read, or USE_PREBUILT_OTP names no supported Ubuntu release, returns nil and the
 --- reason. Nothing is raised: the caller prints the reason, so that vfox prints no Lua stack traceback.
-function erlang_utils.get_erlang_release_versions()
+function erlang_utils.get_erlang_release_versions(for_install)
     local search_url = "https://fastly.jsdelivr.net/gh/version-fox/vfox-erlang@main/assets/versions.txt"
 
     -- USE_PREBUILT_OTP selects the prebuilt list of the platform. Windows always uses the official
@@ -304,7 +305,15 @@ function erlang_utils.get_erlang_release_versions()
     local use_prebuilt = erlang_utils.get_config_from_env("USE_PREBUILT_OTP")
     -- Bob's names carry the OTP- prefix; the Linux list shows release names without it.
     local bob_names = use_prebuilt ~= nil and RUNTIME.osType == "linux"
-    if use_prebuilt and RUNTIME.osType == "darwin" then
+    local installer
+    if erlang_utils.is_windows() then
+        search_url = "https://fastly.jsdelivr.net/gh/version-fox/vfox-erlang@main/assets/windows_versions.txt"
+        -- An explicit arm64 install probes for win32 with HEAD. Let a win64-only release reach that
+        -- check so the user gets the specific "no build for Windows arm64" message.
+        if not (for_install and RUNTIME.archType == "arm64") then
+            installer = windows_build(RUNTIME.archType)
+        end
+    elseif use_prebuilt and RUNTIME.osType == "darwin" then
         search_url = "https://fastly.jsdelivr.net/gh/version-fox/vfox-erlang@main/assets/macos_prebuilt_versions.txt"
     elseif use_prebuilt and RUNTIME.osType == "linux" then
         -- Bob lists the builds of each Ubuntu release in its own index. Read that index, so the list
@@ -323,7 +332,7 @@ function erlang_utils.get_erlang_release_versions()
         return nil, "Failed to download the Erlang/OTP version list from " .. search_url .. ", HTTP status " .. status
     end
 
-    -- The first column is the name. The jsDelivr lists hold one name per line. builds.txt adds the commit and
+    -- The first column is the name. Windows adds the published installer types. builds.txt adds the commit and
     -- the build time, and for most builds the SHA-256 of the archive, which PreInstall passes to vfox.
     local names = {}
     local checksums = {}
@@ -333,7 +342,7 @@ function erlang_utils.get_erlang_release_versions()
             table.insert(fields, field)
         end
         local name = fields[1]
-        if name then
+        if name and (installer == nil or erlang_utils.array_contains(fields, installer)) then
             if bob_names then
                 name = erlang_utils.bare_release_name(name)
                 checksums[name] = checksum_of(fields[4])
@@ -420,7 +429,7 @@ function erlang_utils.check_version_listed(name)
     if config_refusal ~= nil then
         return nil, config_refusal
     end
-    local versions, reason = erlang_utils.get_erlang_release_versions()
+    local versions, reason = erlang_utils.get_erlang_release_versions(true)
     if versions == nil then
         print("Could not read the version list, so " .. name .. " is not checked against it: " .. reason)
         return nil
