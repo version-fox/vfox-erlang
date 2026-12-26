@@ -73,6 +73,22 @@ export OTP_CONFIGURE_ARGS="--enable-jit --enable-kernel-poll"
 export OTP_CONFIGURE_ARGS="--with-ssl=$(brew --prefix openssl@3)"
 ```
 
+#### 旧版 OTP 与 OpenSSL
+
+如果编译 OTP 23.3.4 时在 `lib/crypto` 遇到 `FIPS_mode` 未声明的错误，请检查 `openssl version` 和 configure 输出中的 OpenSSL 路径。[OpenSSL 3 移除了这个接口](https://docs.openssl.org/3.0/man7/migration_guide/)。优先选用支持系统库的新版 OTP。
+
+如果需要在 Linux 上复现旧版构建，请准备一份独立且与该版本兼容的 OpenSSL。把示例路径替换为包含 `include` 和 `lib` 的绝对路径，运行时也要保留这个目录。通过 [OTP 的 SSL 构建选项](https://www.erlang.org/docs/23/installation_guide/install.html) 可以为这次安装指定依赖，系统库保持不变。
+
+```shell
+ssl_root=/opt/otp-build/openssl
+OTP_CONFIGURE_ARGS="--with-ssl=$ssl_root --with-ssl-rpath=yes" vfox install -y erlang@23.3.4
+vfox exec erlang@23.3.4 -- erl -noshell -eval '{ok, _} = application:ensure_all_started(ssl), io:format("~p~n", [crypto:info_lib()]), halt().'
+```
+
+#### 不使用 wx 的无图形界面构建
+
+构建旧版标签源码时，如果已禁用 wx，`lib/debugger` 仍报 `behaviour wx_object undefined`，说明还有应用依赖 wx。可安装对应的 wxWidgets 开发包。无图形界面的构建可以使用 `--without-wx --without-debugger --without-observer --without-et` 同时排除这些应用。
+
 ### DOC_TARGETS
 
 可以把多个目标放在一对引号里。例如，`export DOC_TARGETS="html chunks"` 会把这两个目标一起传给 `make docs` 和 `make install-docs`。请先确认所选 OTP 版本支持这些文档格式并安装相应依赖。

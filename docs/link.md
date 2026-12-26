@@ -23,6 +23,8 @@ vfox list erlang               # linked versions are marked and show their path
 
 - A location counts as an installation when it contains `bin/erl` (`bin\erl.exe` on Windows) and a `releases/<release>/OTP_VERSION` file. The check looks in the location itself and in its `lib/erlang` subdirectory. On Linux and macOS, `bin/erl` must also have the execute bit: a file that cannot run is not listed.
 - The version name comes from the `OTP_VERSION` file, for example `26.2.3`. No prefix is added.
+- When a directory contains several releases, the second field of `releases/start_erl.data` identifies the active release. The plugin reads its `OTP_VERSION`. If that record is unavailable, it uses the newest readable final version, or the newest release candidate when there is no final version.
+- On Linux and macOS the link records the physical directory. If mise later moves `26` and `latest` to 26.2.5, a linked `erlang@26.2.3` still uses the original directory. If you remove that directory, link a version that is still installed.
 - When several installations report the same version, only one is offered: the first one in sorted order of version and path.
 - Versions that vfox has already installed or linked are skipped.
 - Paths that contain a `.vfox` directory are not scanned, because vfox manages those itself.
@@ -60,6 +62,8 @@ The path must be one of these:
 
 - the Erlang/OTP root, a directory that contains `bin` and `releases`, or
 - a prefix directory that contains `lib/erlang`, such as `/usr/local`.
+
+If a prefix has both `bin/erl` and `lib/erlang/bin/erl`, the plugin adds only `lib/erlang/bin` to `PATH`. Unrelated programs such as `python3` keep their previous paths.
 
 The name after `erlang@` is yours to choose. Naming it after the OTP version, as above, lets `vfox use erlang@26.2.3` work as usual.
 

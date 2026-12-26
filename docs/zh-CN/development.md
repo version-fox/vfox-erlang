@@ -13,7 +13,7 @@ vfox 会调用 `hooks/` 中的钩子：
 | `Available` | `hooks/available.lua` | 为 `vfox search` 返回[版本列表](#版本列表)。Windows 按当前架构筛选安装器。Linux 和 macOS 默认使用源码版本列表，设置 `USE_PREBUILT_OTP` 后使用预编译列表。无法读取列表或 Linux 配置不受支持时，钩子打印原因并返回 nil。 |
 | `PreInstall` | `hooks/pre_install.lua` | 检查是否给出了版本号；除分支名（`master`、`maint`、`maint-<数字>`，以及在 macOS 上设置了 `USE_PREBUILT_OTP` 时的 `-latest` 分支名，如 `master-latest`）外，还检查版本列表中是否有该版本。然后返回下载地址；对于 Linux 预编译构建，还返回 `builds.txt` 为它列出的 SHA-256（如果有）。Windows 使用官方安装器：arm64 使用 32 位安装器（发布页面提供时），下载前先用 HEAD 请求检查。设置了 `USE_PREBUILT_OTP` 时，Linux 使用 Bob 的包，macOS 使用 erlef/otp_builds 的包。其他版本使用 GitHub 源码压缩包：正式版本取标签 `OTP-<版本号>`，`master`、`maint` 和 `maint-<数字>` 取对应的分支。 |
 | `PostInstall` | `hooks/post_install.lua` | 处理下载的内容。Windows 运行安装器；Linux 预编译包运行 OTP 自带的 `Install` 脚本；macOS 预编译包的文件被移入 `release/`；源码构建会先检查安装路径：路径中含有空格、制表符、换行符、单引号、双引号、美元符号或反引号时拒绝安装。PreInstall 已在下载前检查过该路径，这里是第二次检查。否则依次配置、构建、安装，并构建、安装文档块。 |
-| `EnvKeys` | `hooks/env_keys.lua` | 把 `PATH` 设为 `release/bin`、`bin` 和 `lib/erlang/bin` 中第一个包含 `erl`（Windows 上为 `erl.exe`）的目录。目录是通过查找可执行文件找到的，所以源码构建、预编译安装和链接的安装都能工作。 |
+| `EnvKeys` | `hooks/env_keys.lua` | 把 `PATH` 设为 `release/bin`、`lib/erlang/bin` 和 `bin` 中第一个包含 `erl`（Windows 上为 `erl.exe`）的目录。目录是通过查找可执行文件找到的，所以源码构建、预编译安装和链接的安装都能工作。 |
 | `PreUse` | `hooks/pre_use.lua` | 先匹配已安装的完整名称，再尝试带或不带 `OTP-` 的另一种写法。都未命中时返回 `nil`，由 vfox 处理前缀匹配和 `exec` 自动安装。 |
 | `Detect` | `hooks/detect.lua` | 扫描 [链接已安装的 Erlang/OTP](link.md) 中列出的位置，为 `vfox link --detect` 找出已有的安装。扫描代码在 `lib/detect_erlang.lua` 中。 |
 

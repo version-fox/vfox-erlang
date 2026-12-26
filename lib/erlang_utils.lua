@@ -208,10 +208,11 @@ end
 
 --- Returns the bin directory of an Erlang/OTP root. Source builds of this plugin keep bin
 --- under release/, prebuilt and linked installs keep it at the root, and some prefixes keep
---- the root under lib/erlang.
+--- the root under lib/erlang. Prefer the dedicated directory to a shared
+--- prefix's bin, which may also contain a link to erl and unrelated commands.
 function erlang_utils.find_bin_dir(root)
     local exe = erlang_utils.is_windows() and "erl.exe" or "erl"
-    local candidates = { { "release", "bin" }, { "bin" }, { "lib", "erlang", "bin" } }
+    local candidates = { { "release", "bin" }, { "lib", "erlang", "bin" }, { "bin" } }
     for _, parts in ipairs(candidates) do
         local dir = root
         for _, part in ipairs(parts) do
@@ -260,7 +261,7 @@ end
 --- Orders version names for `vfox install erlang@latest`, which installs the first
 --- name: the newest final release, then the release candidates, then the branches (master,
 --- maint-*) in descending string order.
-local function sort_version_names(names)
+function erlang_utils.sort_version_names(names)
     local releases = {}
     for _, name in ipairs(names) do
         releases[name] = release_of(name)
@@ -351,7 +352,7 @@ function erlang_utils.get_erlang_release_versions(for_install)
         end
     end
     -- Apply the same ordering to all lists, including the generated default list.
-    sort_version_names(names)
+    erlang_utils.sort_version_names(names)
     local result = {}
     for _, name in ipairs(names) do
         table.insert(result, {

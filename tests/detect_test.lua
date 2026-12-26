@@ -26,6 +26,11 @@ local detect = require("detect_erlang")
 local real_list_children = detect.list_children
 local real_is_runnable = detect.is_runnable
 
+local resolved = {}
+detect.physical_root = function(path)
+    return resolved[path] or path
+end
+
 local files = {}
 local dirs = {}
 -- runnable holds the erl paths that have the execute bit. The fake is_runnable reads it.
@@ -55,6 +60,7 @@ local function install(root, exe, version, rel, sep)
 end
 
 local function reset()
+    resolved = {}
     files = {}
     dirs = {}
     runnable = {}
@@ -154,6 +160,55 @@ check(
     #result == 1 and result[1].note == "installed by mise",
     "the same install is offered once erl can run: " .. describe(result)
 )
+
+-- mise aliases sort before the version directory and can change after linking.
+reset()
+local mise = "/home/test/.local/share/mise/installs/erlang"
+local alias, real = mise .. "/26", mise .. "/26.2.3"
+dirs[mise] = { alias, real, mise .. "/latest" }
+for _, path in ipairs(dirs[mise]) do
+    install(path, "erl", "26.2.3", "26", "/")
+    resolved[path] = real
+end
+result = detect_with("linux", unix_env)
+check(#result == 1 and result[1].path == real, "mise keeps the physical version root: " .. describe(result))
+
+-- A link may point outside the directory being scanned. Preserve that install
+-- unless its target is managed by vfox.
+dirs[mise] = { alias }
+local external = "/custom/OTP 26"
+install(external, "erl", "26.2.3", "26", "/")
+resolved[alias] = external
+result = detect_with("darwin", unix_env)
+check(#result == 1 and result[1].path == external, "external target is linked directly")
+local managed = "/home/test/.vfox/cache/erlang/26"
+install(managed, "erl", "26.2.3", "26", "/")
+resolved[alias] = managed
+check(#detect_with("linux", unix_env) == 0, "a symlink cannot expose a vfox-managed install")
+
+-- An upgrade can leave several releases in the same prefix. The active release
+-- is the second field of start_erl.data, including when switching back to an older one.
+reset()
+local prefix = "/usr/local/lib/erlang"
+local releases = prefix .. "/releases"
+install(prefix, "erl", "26.2.3", "26", "/")
+install(prefix, "erl", "27.2.1", "27", "/")
+dirs[releases] = { releases .. "/26", releases .. "/27", releases .. "/start_erl.data" }
+local start = releases .. "/start_erl.data"
+files[start] = "15.2.1 27\n"
+result = detect_with("linux", unix_env)
+check(#result == 1 and result[1].version == "27.2.1", "active upgrade: " .. describe(result))
+files[start] = "  14.2.3\t26\r\n"
+result = detect_with("darwin", unix_env)
+check(#result == 1 and result[1].version == "26.2.3", "rollback uses the active release")
+files[start] = "15.2.1 28"
+result = detect_with("linux", unix_env)
+check(#result == 1 and result[1].version == "27.2.1", "missing active file uses the latest readable version")
+files[start] = nil
+files[releases .. "/9/OTP_VERSION"] = "9.0\n"
+table.insert(dirs[releases], releases .. "/9")
+result = detect_with("linux", unix_env)
+check(#result == 1 and result[1].version == "27.2.1", "absent marker uses numeric ordering")
 
 -- The real is_runnable asks the shell with test -x. Plugin tests cannot run commands, so os.execute is
 -- replaced by a stub here: the command must be test -x on the quoted path, and its status decides.

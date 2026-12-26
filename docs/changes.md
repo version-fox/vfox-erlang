@@ -8,6 +8,21 @@ What changed in each release, as a user notices it. For published versions, the 
 
 ### Fixed
 
+- Older source releases use a prepared archive when available. Tag snapshots missing `configure` run `./otp_build autoconf` first. (#68)
+- Linux prebuilt installations pass their final directory to OTP's installer, so the launchers work on OTP 24 and earlier. (#69)
+- Windows searches list the releases with an installer for the selected architecture. (#70)
+- `vfox use` can resolve an installed prefix. On vfox 1.1.1, `exec` also resolves prefixes and can install a missing version. (#71)
+- On Linux and macOS, automatic links keep pointing to the original OTP directory when mise updates an alias. (#72)
+- Detection uses the active release in `start_erl.data` when several releases share a directory. (#73)
+- Linking a shared prefix adds the dedicated Erlang bin directory to `PATH`, keeping unrelated commands in their original order. (#74)
+- Multi-format `DOC_TARGETS` values reach both documentation steps intact. (#75)
+- The troubleshooting guides now work after vfox removes a failed installation. (#76)
+- A failed GitHub API page stops a version list refresh before it can replace the macOS list with a partial one. (#77)
+
+## 1.2.9 (2026-12-24)
+
+### Fixed
+
 - Default release lists now use numeric, final-release-first ordering, so `erlang@latest` selects a stable release when available. (#63)
 - Source installs respect `storage.sdkPath` when validating the installation path and name the correct setting in the refusal. If the effective config is unavailable, the actual path is checked in PostInstall. (#64)
 
