@@ -14,7 +14,7 @@
 
 ## 快速开始
 
-[观看 36 秒的 macOS 演示](https://version-fox.github.io/vfox-erlang/#tour)，了解如何安装预编译包、固定项目版本并验证运行环境。视频提供中英文字幕和分步命令。
+[观看 36 秒的 macOS 演示](https://version-fox.github.io/vfox-erlang/#tour)，了解如何安装预编译包、固定项目版本并验证运行环境。可切换中英文字幕，按章节复制命令。也可以[按系统选择安装方式](https://version-fox.github.io/vfox-erlang/#install)，查看 macOS、Ubuntu、Windows、源码编译或链接本机安装的步骤。
 
 ```shell
 # 1. 添加插件

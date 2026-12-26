@@ -18,7 +18,8 @@ Open [Chinese](http://127.0.0.1:8080/) and [English](http://127.0.0.1:8080/en/).
 
 - Keep shared examples and the default URL in `site.json`. The builder reads the plugin version and minimum vfox version from `metadata.lua`. Use `--base-url` for another deployment.
 - Change both files in `locales/`. The builder rejects missing or unused messages. Each route has its own canonical URL, title and default caption language.
-- Native playback, both command sets, the transcript, language links and FAQs work without scripts. JavaScript adds timestamp buttons, command copying and keyboard-operated tabs.
+- Native playback, five install paths, both managers, the transcript, language links and FAQs work without scripts. Keep interactive search and detection at the end of each copyable block so the prompt cannot consume later lines.
+- The poster and the player both use a stack of release plates. Keep the controls still when reduced motion is enabled. Verify keyboard navigation, copy a chapter link, then change language. The other route should retain the install path, manager and paused playback position. Test [chapter four](https://version-fox.github.io/vfox-erlang/en/?method=linux&t=16#tour) at narrow widths.
 
 ## Update the 36-second walkthrough
 

@@ -14,7 +14,7 @@ An [Erlang/OTP](https://www.erlang.org/) plugin for [vfox](https://github.com/ve
 
 ## Quick start
 
-[Watch the 36-second macOS walkthrough](https://version-fox.github.io/vfox-erlang/en/#tour) to install a prebuilt release, pin the project version and check the runtime. The video has English and Chinese captions and a command transcript.
+[Watch the 36-second macOS walkthrough](https://version-fox.github.io/vfox-erlang/en/#tour) to install a prebuilt release, pin the project version and check the runtime. Choose English or Chinese captions and copy commands from each chapter. [Choose an install path](https://version-fox.github.io/vfox-erlang/en/#install) for macOS, Ubuntu, Windows, a source build or a local installation.
 
 ```shell
 # 1. Add the plugin
