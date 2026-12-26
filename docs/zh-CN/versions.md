@@ -26,8 +26,9 @@ vfox search erlang
 
 列表取决于当前模式：
 
-- 未设置 `USE_PREBUILT_OTP` 时，列表是 `assets/versions.txt` 中的正式版本列表，插件通过 jsDelivr 读取它。
-- 设置了 `USE_PREBUILT_OTP` 时，列表是该平台的预编译列表：Linux 上是所选 Ubuntu 发行版的列表，macOS 上是 macOS 预编译列表。见 [预编译](prebuilt.md)。
+- Windows 只列出提供当前架构所用的 [Windows 安装器](windows.md) 的版本。`USE_PREBUILT_OTP` 不影响搜索结果。
+- Linux 和 macOS 默认通过 jsDelivr 读取 `assets/versions.txt` 中的版本列表。
+- 设置 `USE_PREBUILT_OTP` 后，Linux 使用所选 Ubuntu 发行版的列表，macOS 使用 macOS 预编译列表。见 [预编译](prebuilt.md)。
 
 `vfox install erlang@latest` 安装列表中的第一个名字。默认列表和预编译列表均按版本号将最新的正式版排在前面，其次是候选版，最后是分支（如果有）。
 
