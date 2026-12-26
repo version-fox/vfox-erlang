@@ -8,10 +8,13 @@
 
 ## 查找并链接安装
 
+在交互式终端中，vfox 会列出可链接的安装，只问一次是否全部链接。输入 `y` 会链接列表中的所有安装，输入 `n` 则一个也不链接。
+
 ```shell
-vfox link --detect erlang      # 列出找到的安装，并选择要链接的项
-vfox link --detect -y erlang   # 链接找到的全部安装
+vfox link --detect erlang
 ```
+
+在脚本中或需要跳过确认时，可用 `vfox link --detect -y erlang` 链接整个列表。如果只想链接其中一个版本，请直接[指定版本号和路径](#手动链接)。
 
 链接之后，像使用已安装的版本一样使用它：
 
@@ -55,7 +58,7 @@ Windows：
 ## 手动链接
 
 ```shell
-vfox link erlang@26.2.3 /usr/lib/erlang
+vfox link erlang@26.2.3 /opt/erlang/otp26
 ```
 
 路径必须是以下两种之一：
