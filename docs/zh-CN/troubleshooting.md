@@ -234,7 +234,7 @@ vfox config proxy.url http://host:port
 
 ## vfox use 提示版本未安装
 
-症状：vfox 已激活时，`vfox use erlang@26.2.3` 停止并报 `Erlang/OTP 26.2.3 is not installed.`。
+症状：vfox 已激活时，`vfox use erlang@26.2.3` 停止并报 `erlang@26.2.3 is not installed`。
 
 检查：
 
@@ -245,6 +245,8 @@ vfox list erlang
 修复：
 
 - 用 `vfox install erlang@26.2.3` 安装该版本，或用 `vfox link --detect erlang` 链接机器上已有的安装。见 [链接已安装的 Erlang/OTP](link.md)。
+
+安装了 `28.0.2` 和 `28.1` 时，`vfox use erlang@28` 会选中 `28.1`。vfox 1.1.1 起，`vfox exec erlang@28 -- erl -version` 也会匹配已安装的版本前缀。若没有匹配的版本，`use` 会提示未安装，`exec` 会尝试安装所请求的版本。此时请指定搜索列表中的完整版本号，例如 `vfox exec erlang@26.2.3 -- erl -version`。
 
 ## 同一个版本装了两份
 
