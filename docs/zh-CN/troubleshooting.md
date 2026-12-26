@@ -12,8 +12,8 @@
 
 ```shell
 # 保存完整输出，找到第一个错误
-vfox install erlang@26.2.3 2>&1 | tee /tmp/otp-build.log
-grep -n -i "error" /tmp/otp-build.log | head -n 20
+vfox install erlang@26.2.3 2>&1 | tee ./otp-build.log
+grep -n -i "error" ./otp-build.log | head -n 20
 
 # Linux：构建需要的工具和头文件
 command -v gcc make autoconf m4 xsltproc
@@ -27,7 +27,7 @@ brew list --versions autoconf libxslt fop wxwidgets openssl@3
 
 - 安装 [源码构建](source-build.md) 中列出的软件包，然后重新安装。如果 vfox 仍然列出该版本，先用 `vfox uninstall erlang@26.2.3` 卸载它。
 - 在 macOS 上，如果 `configure` 找不到 OpenSSL，把它指向 Homebrew 中的版本：`export OTP_CONFIGURE_ARGS="--with-ssl=$(brew --prefix openssl@3)"`。
-- 如果怀疑是 `OTP_CONFIGURE_ARGS` 的问题，在源码目录（即 `<sdk>`）中执行 `./configure --help`。`vfox info erlang@26.2.3` 会显示该路径。
+- 如果怀疑是 `OTP_CONFIGURE_ARGS` 的问题，请按[构建失败时](source-build.md#构建失败时)的步骤重新下载源码并运行 `./configure --help`。vfox 会清理失败的安装目录。
 
 ## 源码构建在 configure 之前停止，并指出安装路径中的字符
 
@@ -132,21 +132,19 @@ uname -m     # macOS 上，x86_64（Intel）和 arm64（Apple 芯片）都受支
 
 检查（PowerShell）：
 
+vfox 会清理失败的安装。请打开一个新的工作目录，从安装输出的 `Download Erlang/OTP from` 行复制地址，替换示例中的 `$url`。请核对版本号与文件名中的 `win64` 或 `win32`。
+
 ```pwsh
-# 查看 vfox 把安装器放在哪里：使用 vfox info 输出的路径
-vfox info erlang@25.3.2.12
-Get-ChildItem -Path "<sdk>" -Filter "otp_win*.exe"
-
-# 安装器能否下载？
-Invoke-WebRequest -Method Head -UseBasicParsing -Uri "https://github.com/erlang/otp/releases/download/OTP-25.3.2.12/otp_win64_25.3.2.12.exe" | Select-Object StatusCode
+$url = 'https://github.com/erlang/otp/releases/download/OTP-25.3.2.12/otp_win64_25.3.2.12.exe'
+$installer = Join-Path $PWD (Split-Path $url -Leaf)
+Invoke-WebRequest -UseBasicParsing -Uri $url -OutFile $installer
+Get-Item $installer
 ```
-
-把 `<sdk>` 替换为 `vfox info` 输出的路径。
 
 修复：
 
-- 双击同一个 `.exe`，查看安装器自己的提示。静默安装会隐藏这些信息。
-- 如果状态码不是 200，说明下载被阻止，或该版本没有安装器。检查网络，见 [下载失败或超时](#下载失败或超时)，或者选择发布页面上有安装器的版本。
+- 双击刚下载的 `.exe`，查看安装器自己的提示。静默安装会隐藏这些信息。
+- 如果下载失败，检查对应版本是否提供了这个安装器。网络问题见 [下载失败或超时](#下载失败或超时)，或者选择发布页面上有安装器的版本。
 - 如果 `vfox list erlang` 仍然显示失败的版本，重试前用 `vfox uninstall erlang@25.3.2.12` 删除它。
 
 ## Windows arm64 上版本没有构建
