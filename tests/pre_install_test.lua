@@ -38,6 +38,8 @@ erlang_utils.get_erlang_release_versions = function()
         { version = "29.0-rc3" },
         { version = "26.2.3" },
         { version = "25.3.2.12" },
+        { version = "23.3.4" },
+        { version = "20.3.8.26" },
     }
 end
 
@@ -181,6 +183,34 @@ check(
     result.url == "https://github.com/erlang/otp/archive/refs/heads/maint-27.tar.gz",
     "source maint branch: " .. result.url
 )
+
+-- Older tags often omit configure. Prefer an upstream source distribution when present.
+check(#probe_state.urls == 0, "modern tags and branches need no source probes")
+local source_url = "https://github.com/erlang/otp/releases/download/OTP-23.3.4/otp_src_23.3.4.tar.gz"
+result = pre_install({}, "OTP-23.3.4", "linux", "amd64")
+check(result.url == source_url and probe_state.urls[1] == source_url, "OTP- name selects the release archive")
+result = pre_install({}, "23.3.4", "darwin", "arm64")
+check(result.url == source_url and result.version == "23.3.4", "macOS selects the same source distribution")
+
+local original_execute = os.execute
+os.execute = function(command)
+    assert(command:find("command -v autoconf", 1, true), command)
+    return 0
+end
+probe_state.answer = false
+result = pre_install({}, "20.3.8.26", "linux", "amd64")
+check(result.url == "https://github.com/erlang/otp/archive/refs/tags/OTP-20.3.8.26.tar.gz", "tag with otp_build")
+os.execute = function()
+    return 1
+end
+local unavailable, why = pre_install_printed({}, "20.3.8.26", "linux", "amd64")
+check(unavailable == nil and printed_has(why, "autoconf"), "missing tool and configure refused before download")
+probe_state.answer = nil
+probe_state.reason = "HTTP status 503"
+result = pre_install({}, "23.3.4", "linux", "amd64")
+check(result.url == "https://github.com/erlang/otp/archive/refs/tags/OTP-23.3.4.tar.gz", "HTTP errors allow the tag")
+os.execute = original_execute
+probe_state.answer = true
 
 -- Windows installers. amd64 takes the 64-bit installer and asks for nothing.
 probe_state.urls = {}
