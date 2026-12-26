@@ -6,7 +6,7 @@ On Linux and macOS, `vfox install` builds Erlang/OTP from source unless `USE_PRE
 
 ## What the install does
 
-1. Downloads the source archive from `https://github.com/erlang/otp/archive/`: the tag `OTP-<version>` for a release, or the branch for `master`, `maint` and `maint-<number>` (such as `maint-27`).
+1. Downloads the source from GitHub. For OTP 24 and earlier, the plugin first looks for `otp_src_<version>.tar.gz` on the release page. It uses the `OTP-<version>` tag archive as a fallback and for newer releases. `master`, `maint` and `maint-<number>` use branch archives. If the archive lacks `configure`, the plugin runs `./otp_build autoconf` to generate it.
 2. Runs `./configure --prefix=<sdk>/release`, with the arguments from `OTP_CONFIGURE_ARGS`.
 3. Runs `make` and `make install`.
 4. Runs `make docs` and `make install-docs` with `DOC_TARGETS`, which defaults to `chunks`.
@@ -75,6 +75,8 @@ export OTP_CONFIGURE_ARGS="--with-ssl=$(brew --prefix openssl@3)"
 
 ### DOC_TARGETS
 
+To build more than one format, use a space-separated list such as `export DOC_TARGETS="html chunks"`. Both `make docs` and `make install-docs` receive the whole list. Check which formats and tools your OTP release supports.
+
 The default `chunks` builds EEP-48 documentation chunks. They let `h(lists).` and `shell_docs` show documentation in the Erlang shell, and let editor language servers show documentation hints. Setting another value changes what `make docs` builds, and `h(lists).` may stop working. Check it after an install, as described below.
 
 ![erl get docs](../assets/get_docs_in_repl.png)
@@ -112,8 +114,23 @@ vfox install erlang@26.2.3
 Save the whole output to a file, then read the first error:
 
 ```shell
-vfox install erlang@26.2.3 2>&1 | tee /tmp/otp-build.log
-grep -n -i "error" /tmp/otp-build.log | head -n 20
+vfox install erlang@26.2.3 2>&1 | tee ./otp-build.log
+grep -n -i "error" ./otp-build.log | head -n 20
 ```
 
-The source tree is in `<sdk>`, so `./configure --help` run there lists the options that `OTP_CONFIGURE_ARGS` accepts. Common causes and fixes are in [troubleshooting.md](troubleshooting.md).
+vfox removes a failed installation. To check the options for `OTP_CONFIGURE_ARGS`, copy the source URL from the `Download Erlang/OTP from` line in the log. Replace the example URL below and run these commands in a writable directory without spaces in its path.
+
+```shell
+(
+  set -e
+  url=https://github.com/erlang/otp/archive/refs/tags/OTP-26.2.3.tar.gz
+  src=$(mktemp -d ./otp-source.XXXXXX)
+  cd "$src"
+  curl -fL "$url" -o source.tar.gz
+  tar -xzf source.tar.gz --strip-components=1
+  test -f ./configure || ./otp_build autoconf
+  ./configure --help
+)
+```
+
+If script generation fails, check `autoconf` and `m4` against the build instructions for that OTP version. See [troubleshooting.md](troubleshooting.md) for other common failures.

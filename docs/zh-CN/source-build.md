@@ -6,7 +6,7 @@
 
 ## 安装时做了什么
 
-1. 下载源码压缩包，地址为 `https://github.com/erlang/otp/archive/`：正式版本取标签 `OTP-<版本号>`，`master`、`maint` 和 `maint-<数字>`（如 `maint-27`）取对应的分支。
+1. 从 GitHub 下载源码。OTP 24 及更早版本优先使用对应发布页的 `otp_src_<版本号>.tar.gz`。如果未找到该包，或使用更新版本，则下载 `OTP-<版本号>` 标签源码。`master`、`maint` 和 `maint-<数字>` 取对应分支。源码中缺少 `configure` 时，插件先运行 `./otp_build autoconf` 生成脚本。
 2. 执行 `./configure --prefix=<sdk>/release`，并附加 `OTP_CONFIGURE_ARGS` 中的参数。
 3. 执行 `make` 和 `make install`。
 4. 使用 `DOC_TARGETS` 执行 `make docs` 和 `make install-docs`，默认值为 `chunks`。
@@ -75,6 +75,8 @@ export OTP_CONFIGURE_ARGS="--with-ssl=$(brew --prefix openssl@3)"
 
 ### DOC_TARGETS
 
+可以把多个目标放在一对引号里。例如，`export DOC_TARGETS="html chunks"` 会把这两个目标一起传给 `make docs` 和 `make install-docs`。请先确认所选 OTP 版本支持这些文档格式并安装相应依赖。
+
 默认值 `chunks` 会构建 EEP-48 文档块。有了它们，Erlang Shell 中的 `h(lists).` 和 `shell_docs` 才能显示文档，编辑器的语言服务器也能显示文档提示。设为其他值会改变 `make docs` 构建的内容，`h(lists).` 可能因此不可用。安装后请按下面的方法检查。
 
 ![erl 获取文档](../../assets/get_docs_in_repl.png)
@@ -112,8 +114,23 @@ vfox install erlang@26.2.3
 把完整输出保存到文件，然后查看第一个错误：
 
 ```shell
-vfox install erlang@26.2.3 2>&1 | tee /tmp/otp-build.log
-grep -n -i "error" /tmp/otp-build.log | head -n 20
+vfox install erlang@26.2.3 2>&1 | tee ./otp-build.log
+grep -n -i "error" ./otp-build.log | head -n 20
 ```
 
-源码目录位于 `<sdk>`，在那里执行 `./configure --help` 可以列出 `OTP_CONFIGURE_ARGS` 接受的选项。常见原因和解决方法见 [问题排查](troubleshooting.md)。
+vfox 会清理失败的安装。要查 `OTP_CONFIGURE_ARGS` 可用的选项，请从日志的 `Download Erlang/OTP from` 行复制你实际下载的源码地址，替换下面的示例地址。在自己可写、路径不含空格的目录执行以下命令。
+
+```shell
+(
+  set -e
+  url=https://github.com/erlang/otp/archive/refs/tags/OTP-26.2.3.tar.gz
+  src=$(mktemp -d ./otp-source.XXXXXX)
+  cd "$src"
+  curl -fL "$url" -o source.tar.gz
+  tar -xzf source.tar.gz --strip-components=1
+  test -f ./configure || ./otp_build autoconf
+  ./configure --help
+)
+```
+
+如果生成脚本失败，请检查 `autoconf` 和 `m4` 是否可用，并对照对应版本的 OTP 构建说明。其他常见原因见[问题排查](troubleshooting.md)。
