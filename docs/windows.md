@@ -37,7 +37,9 @@ To check the documentation chunks as well:
 
 ## Versions
 
-Use the version as it is published on the releases page, for example `25.3.2.12`. The name must match an installer `otp_win64_<version>.exe` (or `otp_win32_<version>.exe`) under the tag `OTP-<version>`.
+Run `vfox search erlang` to find releases with an installer for your machine. On `amd64` the list includes releases with `otp_win64_<version>.exe` under the matching `OTP-<version>` tag. On other architectures, including `arm64`, it requires `otp_win32_<version>.exe`. The installer list is refreshed weekly.
+
+For example, `29.1.2` appears on `amd64` only. On `arm64`, asking for that version directly still checks for the 32-bit installer and reports when it is missing.
 
 Branch names such as `master` and `maint-27` are not available on Windows.
 

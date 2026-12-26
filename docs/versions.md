@@ -26,8 +26,9 @@ vfox search erlang
 
 The list depends on the mode:
 
-- Without `USE_PREBUILT_OTP`, the list is the release list in `assets/versions.txt`, which the plugin reads through jsDelivr.
-- With `USE_PREBUILT_OTP` set, the list is the prebuilt list for the platform: the list of the Ubuntu release it names on Linux, and the macOS list on macOS. See [prebuilt.md](prebuilt.md).
+- On Windows, search shows only releases with a [Windows installer](windows.md) for the current architecture. `USE_PREBUILT_OTP` has no effect.
+- On Linux and macOS, the default list comes from `assets/versions.txt` through jsDelivr.
+- With `USE_PREBUILT_OTP` set, Linux uses the list for the selected Ubuntu release and macOS uses its prebuilt list. See [prebuilt.md](prebuilt.md).
 
 `vfox install erlang@latest` installs the first name in the list. Both the default and prebuilt lists put final releases first (newest by version number), followed by release candidates and then any branch names.
 

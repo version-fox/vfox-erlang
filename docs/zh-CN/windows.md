@@ -37,7 +37,9 @@ if (-not (Test-Path -Path $PROFILE)) { New-Item -Type File -Path $PROFILE -Force
 
 ## 版本
 
-版本号使用发布页面上的写法，例如 `25.3.2.12`。这个名字必须对应 `OTP-<版本号>` 标签下的安装器 `otp_win64_<版本号>.exe`（或 `otp_win32_<版本号>.exe`）。
+运行 `vfox search erlang` 可查看有对应安装器的版本。在 `amd64` 上，只有 `OTP-<版本号>` 标签下提供 `otp_win64_<版本号>.exe` 的版本才会列出。在 `arm64` 等其他架构上，版本必须提供 `otp_win32_<版本号>.exe`。安装器列表每周更新一次。
+
+例如，只有 `amd64` 的搜索结果会列出 `29.1.2`。在 `arm64` 上直接指定该版本安装时，插件仍会检查 32 位安装器，缺包时会说明原因。
 
 Windows 不提供 `master`、`maint-27` 这样的分支名。
 

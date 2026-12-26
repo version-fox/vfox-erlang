@@ -177,6 +177,8 @@ local function search_on(os_name, env, arch)
 end
 
 local base_url = "https://fastly.jsdelivr.net/gh/version-fox/vfox-erlang@main/assets/"
+local windows_url = base_url .. "windows_versions.txt"
+responses[windows_url] = { status_code = 200, body = "26.2.3 win32 win64\n25.3.2.12 win32 win64\n" }
 responses[base_url .. "versions.txt"] = { status_code = 200, body = "26.2.3\n" }
 responses[base_url .. "macos_prebuilt_versions.txt"] = {
     status_code = 200,
@@ -184,9 +186,10 @@ responses[base_url .. "macos_prebuilt_versions.txt"] = {
 }
 
 check(search_on("linux", { USE_PREBUILT_OTP = "" })[1].version == "26.2.3", "an empty USE_PREBUILT_OTP is unset")
+local windows = search_on("windows", { USE_PREBUILT_OTP = "ubuntu-22.04" })
 check(
-    search_on("windows", { USE_PREBUILT_OTP = "ubuntu-22.04" })[1].version == "26.2.3",
-    "windows ignores the variable"
+    #windows == 2 and windows[1].version == "26.2.3" and windows[2].version == "25.3.2.12",
+    "windows ignores the variable and still reads the installer index"
 )
 local mac = search_on("darwin", { USE_PREBUILT_OTP = "true" })
 check(
@@ -222,12 +225,13 @@ check(
     "release order: " .. table.concat(ordered_names, " ")
 )
 
--- The default list (also used on Windows) must have the same release order as prebuilt lists.
+-- The source and Windows lists must have the same release order as prebuilt lists.
 -- A newer release candidate must never displace a final release at the head of the list.
 responses[list_url] = {
     status_code = 200,
     body = "29.0-rc2\r\n28.5.0.9\n29.0\n30.0-rc1\n28.5.0.11\n29.0-rc10\n28.5.0.10\n",
 }
+responses[windows_url] = { status_code = 200, body = string.gsub(responses[list_url].body, "[^\r\n]+", "%0 win64") }
 for _, os_type in ipairs({ "linux", "darwin", "windows" }) do
     local default = search_on(os_type, {})
     local default_names = {}
@@ -434,6 +438,63 @@ check(
         and string.find(bad_value_printed[1], "USE_PREBUILT_OTP must be one of", 1, true) ~= nil,
     "Available refuses a bad USE_PREBUILT_OTP the same way: " .. table.concat(bad_value_printed, " | ")
 )
+
+-- On Windows the source tags include more releases than the installer index does.
+responses[list_url] = { status_code = 200, body = "29.1.2\n28.5.0.8\n25.1.2.1\n21.0-rc1\n" }
+responses[windows_url] = {
+    status_code = 200,
+    body = "21.0-rc1 win32\r\n28.5.0.8 win32 win64\n29.1.2 win64\n",
+}
+RUNTIME.osType, RUNTIME.archType = "windows", "amd64"
+local win64 = plugin:Available({})
+check(
+    #win64 == 2 and win64[1].version == "29.1.2" and win64[2].version == "28.5.0.8",
+    "amd64 search only lists win64 installers, newest first"
+)
+local win64_install = plugin:PreInstall({ version = "OTP-29.1.2" })
+check(
+    win64_install.url == "https://github.com/erlang/otp/releases/download/OTP-29.1.2/otp_win64_29.1.2.exe",
+    "a win64-only release installs on amd64"
+)
+local no_installer, no_installer_printed = printed_by(function()
+    return plugin:PreInstall({ version = "25.1.2.1" })
+end)
+check(
+    no_installer == nil
+        and string.find(table.concat(no_installer_printed), "25.1.2.1 is not in the version list", 1, true),
+    "a source tag without a Windows installer is refused"
+)
+for _, arch in ipairs({ "386", "arm64" }) do
+    RUNTIME.archType = arch
+    local win32 = plugin:Available({})
+    check(
+        #win32 == 2 and win32[1].version == "28.5.0.8" and win32[2].version == "21.0-rc1",
+        arch .. " search only lists win32 installers"
+    )
+end
+heads[installer_url] = { status_code = 404 }
+local refused_arm64, refusal_lines = printed_by(function()
+    return plugin:PreInstall({ version = "OTP-29.1.2" })
+end)
+check(
+    refused_arm64 == nil and string.find(table.concat(refusal_lines), "29.1.2 has no build for Windows arm64", 1, true),
+    "asking for a win64-only release on arm64 keeps the installer-specific refusal"
+)
+responses[windows_url] = { status_code = 503, body = "" }
+local no_windows, windows_error = printed_by(function()
+    return plugin:Available({})
+end)
+check(
+    no_windows == nil and string.find(table.concat(windows_error), "HTTP status 503", 1, true),
+    "an unavailable Windows index must not advertise source tags"
+)
+RUNTIME.archType = "amd64"
+local without_index = plugin:PreInstall({ version = "28.5.0.8" })
+check(
+    without_index.url == "https://github.com/erlang/otp/releases/download/OTP-28.5.0.8/otp_win64_28.5.0.8.exe",
+    "when the index is unavailable, an explicit install still tries the download"
+)
+RUNTIME.osType = "linux"
 
 -- check_version_listed refuses an unlisted name and names the command that shows the list. A listed name
 -- passes. When the list cannot be read, the check is skipped instead of blocking the install.

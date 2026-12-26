@@ -10,7 +10,7 @@ vfox 会调用 `hooks/` 中的钩子：
 
 | 钩子 | 文件 | 作用 |
 | --- | --- | --- |
-| `Available` | `hooks/available.lua` | 为 `vfox search` 返回版本列表：`assets/versions.txt`；设置了 `USE_PREBUILT_OTP` 时，返回 Bob 为所选 Ubuntu 发行版列出的构建（读取本机架构的 `builds.txt` 索引），或 macOS 预编译列表。`versions.txt` 与 macOS 列表通过 jsDelivr 读取。版本列表无法读取，或 `USE_PREBUILT_OTP` 取值不受支持时，打印原因并返回 nil。 |
+| `Available` | `hooks/available.lua` | 为 `vfox search` 返回[版本列表](#版本列表)。Windows 按当前架构筛选安装器。Linux 和 macOS 默认使用源码版本列表，设置 `USE_PREBUILT_OTP` 后使用预编译列表。无法读取列表或 Linux 配置不受支持时，钩子打印原因并返回 nil。 |
 | `PreInstall` | `hooks/pre_install.lua` | 检查是否给出了版本号；除分支名（`master`、`maint`、`maint-<数字>`，以及在 macOS 上设置了 `USE_PREBUILT_OTP` 时的 `-latest` 分支名，如 `master-latest`）外，还检查版本列表中是否有该版本。然后返回下载地址；对于 Linux 预编译构建，还返回 `builds.txt` 为它列出的 SHA-256（如果有）。Windows 使用官方安装器：arm64 使用 32 位安装器（发布页面提供时），下载前先用 HEAD 请求检查。设置了 `USE_PREBUILT_OTP` 时，Linux 使用 Bob 的包，macOS 使用 erlef/otp_builds 的包。其他版本使用 GitHub 源码压缩包：正式版本取标签 `OTP-<版本号>`，`master`、`maint` 和 `maint-<数字>` 取对应的分支。 |
 | `PostInstall` | `hooks/post_install.lua` | 处理下载的内容。Windows 运行安装器；Linux 预编译包运行 OTP 自带的 `Install` 脚本；macOS 预编译包的文件被移入 `release/`；源码构建会先检查安装路径：路径中含有空格、制表符、换行符、单引号、双引号、美元符号或反引号时拒绝安装。PreInstall 已在下载前检查过该路径，这里是第二次检查。否则依次配置、构建、安装，并构建、安装文档块。 |
 | `EnvKeys` | `hooks/env_keys.lua` | 把 `PATH` 设为 `release/bin`、`bin` 和 `lib/erlang/bin` 中第一个包含 `erl`（Windows 上为 `erl.exe`）的目录。目录是通过查找可执行文件找到的，所以源码构建、预编译安装和链接的安装都能工作。 |
@@ -50,6 +50,7 @@ ruff.toml        Python 检查和格式设置
 | Go vet | `cd tests/e2e && go vet ./... && GOOS=windows go vet ./...` | Lint |
 | Go 单元测试 | `cd tests/e2e && go test -short ./...` | Test Plugin |
 | Python | `ruff check .` 和 `ruff format --check .`（CI 固定 ruff 0.17.6） | Lint |
+| 版本列表生成器 | 安装 `requests` 后，运行 `python3 -m unittest discover -s assets -v`。测试离线模拟 HTTP 响应。 | Test Plugin |
 | 工作流文件 | `actionlint`（CI 固定 actionlint 1.7.12） | Lint |
 | 许可证头 | `license-eye header check` | License |
 
@@ -76,7 +77,15 @@ vfox add --source https://github.com/version-fox/vfox-erlang/archive/refs/heads/
 
 ## 版本列表
 
-`assets/versions.txt`、`assets/macos_prebuilt_versions.txt` 和 `assets/prebuilt_versions.txt` 由 `assets/get_all_otp_versions.py` 生成。脚本从 GitHub API 读取标签，从 erlef/otp_builds 的发布中读取 macOS 列表，并从 Bob 的 ubuntu-20.04 `builds.txt` 生成 `prebuilt_versions.txt`。Linux 预编译搜索不使用生成的列表，而是直接读取 `USE_PREBUILT_OTP` 所指发行版的 `builds.txt` 索引。`prebuilt_versions.txt` 为早于这一改动的插件版本保留。`update_otp_versions` 工作流每周运行一次该脚本，并提交结果。
+每周运行的 `update_otp_versions` 工作流会执行 `assets/get_all_otp_versions.py` 并提交生成的列表。插件通过 jsDelivr 读取以下文件。
+
+- `assets/versions.txt` 列出 erlang/otp 的源码标签。
+- `assets/windows_versions.txt` 记录每个版本对应标签下的安装器。例如，`28.5.0.8 win32 win64` 表示该版本同时发布了 32 位和 64 位安装器。
+- `assets/macos_prebuilt_versions.txt` 列出 erlef/otp_builds 发布的 macOS 预编译版本。
+
+生成器会先读取所有发布页，再替换相应的 Windows 或 macOS 列表。任一页读取失败都会使工作流停止，避免发布残缺的列表。
+
+Linux 预编译搜索直接读取 Bob 为当前架构和所选 Ubuntu 发行版提供的 `builds.txt`。生成器仍会为旧版插件保留 ubuntu-20.04 的 `assets/prebuilt_versions.txt`。
 
 ## 网站
 
@@ -110,7 +119,7 @@ npx --yes http-server@14.1.1 _site -a 127.0.0.1 -p 8080 -c-1
 | --- | --- | --- |
 | E2E | `e2e.yml` | Linux、Windows 与 Windows arm64 端到端套件，见 [E2E 测试](e2e.md) |
 | E2E（macOS 与 mise） | `e2e_test_darwin.yaml`、`e2e_test_darwin_prebuilt.yaml`、`e2e_test_darwin_mise.yaml`、`e2e_test_linux_mise.yaml` | macOS 与 mise 套件，见 [E2E 测试](e2e.md) |
-| Test Plugin | `test.yml` | 离线 Lua 测试（`vfox plugin test .`）和 Go 单元测试，见 [检查](#检查) |
+| Test Plugin | `test.yml` | 离线 Lua 钩子测试、Python 版本列表生成器测试和 Go 单元测试，见 [检查](#检查) |
 | Lint | `lint.yml` | stylua、LuaLS、gofmt、go vet、ruff 和 actionlint，见 [检查](#检查) |
 | License | `license.yml` | 许可证头检查，见 [添加文件](#添加文件) |
 | Plugin | `publish.yaml` | 发布，见上文 |
