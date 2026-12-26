@@ -23,6 +23,19 @@ from pathlib import Path
 SITE = Path(__file__).resolve().parents[1] / "_site"
 PROBE = r"""
 <script>
+function checkMusic() {
+  const video = document.querySelector("video");
+  const music = document.querySelector(".music");
+  if (music.hidden || music.getAttribute("aria-pressed") !== "false" || !video.muted)
+    throw Error("music must start muted");
+  music.click();
+  if (music.getAttribute("aria-pressed") !== "true" || video.muted || !video.paused)
+    throw Error("enabling music should only change the sound");
+  music.click();
+  if (music.getAttribute("aria-pressed") !== "false" || !video.muted || !video.paused)
+    throw Error("music did not turn off");
+}
+
 async function checkCopy() {
   const labels = JSON.parse(document.body.dataset.copy);
   const status = document.getElementById("copy-status");
@@ -131,6 +144,7 @@ async function checkCopy() {
 }
 document.addEventListener("DOMContentLoaded", async () => {
   try {
+    checkMusic();
     await checkCopy();
     document.title = "copy checks passed";
   } catch (error) {
