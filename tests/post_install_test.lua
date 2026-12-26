@@ -20,6 +20,11 @@ local test = require("vfox.test")
 local plugin = test.load({ os = "linux", arch = "amd64", env = {} })
 
 local erlang_utils = require("erlang_utils")
+local source = { configure = true }
+erlang_utils.file_exists = function(file)
+    assert(file:match("/configure$"), file)
+    return source.configure
+end
 local storage = { path = "" }
 erlang_utils.storage_sdk_path = function()
     return storage.path
@@ -98,8 +103,34 @@ check(
     "configure command: " .. build
 )
 check(string.find(build, "make && make install", 1, true) ~= nil, "make command: " .. build)
-check(string.find(build, "make docs DOC_TARGETS=chunks", 1, true) ~= nil, "docs chunks: " .. build)
+check(string.find(build, "make docs DOC_TARGETS='chunks'", 1, true) ~= nil, "docs chunks: " .. build)
 check(string.find(build, "sleep", 1, true) == nil, "no sleep before the build")
+
+-- An unprepared checkout needs OTP's own bootstrap before configure. A failed
+-- bootstrap must stop the install before running any configure or make command.
+local legacy = { sdkInfo = { erlang = { path = "/opt/sdk/erlang-17.0", version = "17.0" } } }
+source.configure = false
+run_post_install("linux", "amd64", {}, legacy)
+check(
+    #recorded.commands == 2
+        and recorded.commands[1] == "cd '/opt/sdk/erlang-17.0' && ./otp_build autoconf && test -x ./configure"
+        and recorded.commands[2]:find("./configure --prefix=", 1, true),
+    "generate configure before building an older tag"
+)
+local booted, err = pcall(run_post_install, "darwin", "arm64", {}, legacy, 1)
+check(not booted and #recorded.commands == 1 and tostring(err):find("otp_build autoconf"), "bootstrap failure")
+source.configure = true
+
+run_post_install("linux", "amd64", { DOC_TARGETS = "html chunks" }, legacy)
+check(
+    #recorded.commands == 1
+        and recorded.commands[1]:find(
+            "make docs DOC_TARGETS='html chunks' && make install-docs DOC_TARGETS='html chunks'",
+            1,
+            true
+        ),
+    "both documentation commands take the full list as one argument"
+)
 
 -- Linux prebuilt: the tarball's Install script runs in the quoted install path.
 run_post_install("linux", "amd64", { USE_PREBUILT_OTP = "ubuntu-22.04" }, {

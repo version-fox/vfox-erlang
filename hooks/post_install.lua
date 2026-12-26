@@ -76,12 +76,19 @@ function PLUGIN:PostInstall(ctx)
         print("Erlang/OTP compile configure args: " .. configure_args)
 
         -- use ENV DOC_TARGETS to choose the documentation chunks, default is chunks
-        local docs_target = os.getenv("DOC_TARGETS") or "chunks"
+        local docs_target = erlangUtils.shell_quote(os.getenv("DOC_TARGETS") or "chunks")
 
         print(
             "If you enable some Erlang/OTP features, maybe you can reference this guide: https://github.com/erlang/otp/blob/master/HOWTO/INSTALL.md#configuring-1"
         )
         local source_dir = erlangUtils.shell_quote(path)
+        -- A tag or a branch can be a checkout without generated scripts.
+        if not erlangUtils.file_exists(path .. "/configure") then
+            print("Generating configure with ./otp_build autoconf")
+            if os.execute("cd " .. source_dir .. " && ./otp_build autoconf && test -x ./configure") ~= 0 then
+                error("Could not generate configure. Check ./otp_build autoconf output and your autoconf version.", 0)
+            end
+        end
         local prefix = erlangUtils.shell_quote(path .. "/release")
         local configure_cmd = "cd " .. source_dir .. " && ./configure --prefix=" .. prefix .. " " .. configure_args
 
