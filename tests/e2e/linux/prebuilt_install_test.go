@@ -17,6 +17,9 @@
 package linux
 
 import (
+	"os"
+	"path/filepath"
+	"runtime"
 	"testing"
 
 	"github.com/version-fox/vfox-erlang/tests/e2e/common"
@@ -31,13 +34,30 @@ func TestLinuxPrebuiltInstall(t *testing.T) {
 		t.Skip("prebuilt download is large; run without -short")
 	}
 	osRelease := prebuiltOSRelease(t)
-	version := erlangVersion()
-	sb := common.NewSandbox(t)
-	common.AddPlugin(t, sb, common.PluginZip(t, t.TempDir()), "erlang")
+	versions := []string{erlangVersion()}
+	// OTP 25+ can infer its root and masks a missing final directory in Install.
+	// Bob has this older build for both amd64 CI images, but not Ubuntu 26.04.
+	const legacy = "24.3.4.17"
+	if runtime.GOARCH == "amd64" && (osRelease == "ubuntu-22.04" || osRelease == "ubuntu-24.04") && versions[0] != legacy {
+		versions = append(versions, legacy)
+	}
+	for _, version := range versions {
+		t.Run(version, func(t *testing.T) {
+			sb := common.NewSandbox(t)
+			common.AddPlugin(t, sb, common.PluginZip(t, t.TempDir()), "erlang")
+			if version == legacy {
+				// The directory passes through both sh and the Install script's sed replacement.
+				root := filepath.Join(sb.Root, "OTP &; packages")
+				if err := os.Mkdir(root, 0o755); err != nil {
+					t.Fatal(err)
+				}
+				common.Vfox(t, sb, "config", "storage.sdkPath", root)
+			}
 
-	t.Logf("installing prebuilt erlang@%s for %s", version, osRelease)
-	common.InstallErlang(t, sb, version, "USE_PREBUILT_OTP="+osRelease)
-	common.UseGlobal(t, sb, version)
-
-	common.AssertOTPRelease(t, sb, version)
+			t.Logf("installing prebuilt erlang@%s for %s", version, osRelease)
+			common.InstallErlang(t, sb, version, "USE_PREBUILT_OTP="+osRelease)
+			common.UseGlobal(t, sb, version)
+			common.AssertOTPRelease(t, sb, version)
+		})
+	}
 }
