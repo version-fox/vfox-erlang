@@ -143,7 +143,9 @@ async function render() {
     ...shared, "-c:v", "libx264", "-profile:v", "high", "-level:v", "3.1",
     "-crf", "19", "-movflags", "+faststart", temporary("mp4"),
     ...shared, "-c:v", "libvpx-vp9", "-crf", "32", "-b:v", "0", "-row-mt", "1",
-    "-threads", "4", "-cpu-used", "3", temporary("webm")
+    "-threads", "4", "-cpu-used", "3",
+    // Let browsers seek to a chapter before the full WebM has downloaded.
+    "-cues_to_front", "1", temporary("webm")
   ], { stdio: ["pipe", "inherit", "inherit"] });
   const done = once(encoder, "close");
   for (let frame = 0; frame < duration * fps; frame++) {
