@@ -50,6 +50,13 @@ check(path_for("/usr/lib/erlang") == "/usr/lib/erlang/bin", "linked system insta
 files = {}
 check(path_for("/sdk/erlang") == "/sdk/erlang/release/bin", "nothing found falls back to release/bin")
 
+-- A prefix may have a public link to erl next to unrelated executables.
+files["/usr/local/bin/erl"] = ""
+files["/usr/local/lib/erlang/bin/erl"] = ""
+check(path_for("/usr/local") == "/usr/local/lib/erlang/bin", "keep the shared prefix bin off PATH")
+files["/usr/local/release/bin/erl"] = ""
+check(path_for("/usr/local") == "/usr/local/release/bin", "a vfox source install still wins")
+
 RUNTIME.osType = "windows"
 files = {}
 files["C:\\Program Files\\Erlang OTP 26\\bin\\erl.exe"] = ""

@@ -111,20 +111,50 @@ local function is_vfox_managed(path)
     return string.find(p, "/.vfox/", 1, true) ~= nil or string.find(p, "\\.vfox\\", 1, true) ~= nil
 end
 
---- Returns the OTP version recorded in releases/<release>/OTP_VERSION, or nil.
+--- Resolve a Unix installation before recording its path. A moving alias
+--- such as mise's "26" must not change an already linked 26.2.3.
+function detect.physical_root(path)
+    if erlangUtils.is_windows() then
+        return path
+    end
+    if io.popen == nil then
+        return nil
+    end
+    local pipe = io.popen("cd -P " .. erlangUtils.shell_quote(path) .. " 2>/dev/null && pwd -P", "r")
+    if pipe == nil then
+        return nil
+    end
+    local root = pipe:read("*l")
+    pipe:close()
+    if root and root:sub(1, 1) == "/" then
+        return root
+    end
+    return nil
+end
+
+--- Prefer the release selected by start_erl.data. Match its name against
+--- actual children so an invalid marker can never name a path outside releases/.
 local function release_version(root)
-    local dirs = detect.list_children(under(root, "releases"))
-    table.sort(dirs)
-    for _, dir in ipairs(dirs) do
+    local releases = under(root, "releases")
+    local start = detect.read_file(under(releases, "start_erl.data")) or ""
+    local active = start:match("^%s*%S+%s+(%S+)%s*$")
+    local versions = {}
+    for _, dir in ipairs(detect.list_children(releases)) do
         local text = detect.read_file(under(dir, "OTP_VERSION"))
         if text ~= nil then
             local version = erlangUtils.trim(text)
             if version ~= "" then
-                return version
+                if basename(dir) == active then
+                    return version
+                end
+                table.insert(versions, version)
             end
         end
     end
-    return nil
+    -- Some packages omit the marker. Avoid choosing a stale directory by
+    -- lexical order and use the same release ordering as vfox search.
+    erlangUtils.sort_version_names(versions)
+    return versions[1]
 end
 
 --- Returns the Erlang/OTP root under dir and its version, or nil. dir is either the root
@@ -133,9 +163,10 @@ local function otp_root(dir)
     local exe = erlangUtils.is_windows() and "erl.exe" or "erl"
     for _, root in ipairs({ dir, under(dir, "lib", "erlang") }) do
         if detect.is_runnable(under(root, "bin", exe)) then
-            local version = release_version(root)
-            if version ~= nil then
-                return root, version
+            local physical = detect.physical_root(root)
+            local version = physical and not is_vfox_managed(physical) and release_version(physical)
+            if version then
+                return physical, version
             end
         end
     end
@@ -202,7 +233,7 @@ function detect.find_all()
             if not seen_dirs[dir] and not is_vfox_managed(dir) then
                 seen_dirs[dir] = true
                 local root, version = otp_root(dir)
-                if root ~= nil and not seen_roots[root] and not is_vfox_managed(root) then
+                if root ~= nil and not seen_roots[root] then
                     seen_roots[root] = true
                     table.insert(found, { version = version, path = root, note = candidate.note })
                 end
