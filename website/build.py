@@ -104,6 +104,7 @@ def build(destination, base_url=None):
             lang=lang,
             locale=locale,
             other_locale="zh" if route else "en",
+            tour_seconds=str(tour["duration"]),
             tour_duration=timestamp(tour["duration"]),
             docs_url=config["repo_url"] + "/blob/main/docs/" + ("" if route else "zh-CN/"),
             version=version,
