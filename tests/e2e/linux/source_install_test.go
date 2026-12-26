@@ -17,6 +17,7 @@
 package linux
 
 import (
+	"fmt"
 	"os"
 	"path/filepath"
 	"strings"
@@ -32,6 +33,11 @@ func TestLinuxSourceInstall(t *testing.T) {
 	if testing.Short() {
 		t.Skip("source builds take a long time; run without -short")
 	}
+	t.Run("bootstrap and documentation targets", checkSourceCommands)
+	t.Run("build and run OTP", buildSourceOTP)
+}
+
+func buildSourceOTP(t *testing.T) {
 	version := erlangVersion()
 	sb := common.NewSandbox(t)
 	// Issue #64: a clean SDK override makes a space in VFOX_HOME irrelevant to
@@ -60,4 +66,38 @@ func TestLinuxSourceInstall(t *testing.T) {
 	common.AssertOTPRelease(t, sb, version)
 	common.CompileAndRunHello(t, sb, version)
 	common.AssertDocChunks(t, sb, version)
+}
+
+// A small source tree exercises the actual shell and make argument boundaries.
+// OTP tag snapshots can require bootstrapping before configure is available.
+func checkSourceCommands(t *testing.T) {
+	sb := common.NewSandbox(t)
+	write := func(name, contents string) {
+		t.Helper()
+		if err := os.WriteFile(filepath.Join(sb.Work, name), []byte(contents), 0o755); err != nil {
+			t.Fatal(err)
+		}
+	}
+	write("otp_build", `#!/bin/sh
+set -eu
+test "$1" = autoconf
+printf '%s\n' '#!/bin/sh' 'echo configure >> steps' > configure
+chmod +x configure
+`)
+	write("Makefile", `all install:
+	@echo "$@" >> steps
+docs install-docs:
+	@echo "$@ $(origin DOC_TARGETS): $(DOC_TARGETS)" >> steps
+`)
+	input := fmt.Sprintf(`{"sdkInfo":{"erlang":{"path":%q,"version":"23.3.4"}}}`, sb.Work)
+	common.VfoxWith(t, sb.Env("DOC_TARGETS=html chunks", "OTP_CONFIGURE_ARGS="), sb.Work,
+		"plugin", "run", "--offline", "--input", input, common.MustRepoRoot(t), "PostInstall")
+	got, err := os.ReadFile(filepath.Join(sb.Work, "steps"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	want := "configure\nall\ninstall\ndocs command line: html chunks\ninstall-docs command line: html chunks\n"
+	if string(got) != want {
+		t.Fatalf("source build steps = %q, want %q", got, want)
+	}
 }

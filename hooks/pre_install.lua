@@ -14,6 +14,33 @@
 
 local erlangUtils = require("erlang_utils")
 
+-- Many tags through OTP 24 lack generated configure scripts. The release source
+-- distribution includes them. If a probe is inconclusive, keep the tag fallback.
+local function source_archive(version)
+    local github = "https://github.com/erlang/otp/"
+    if erlangUtils.is_branch_name(version) then
+        return github .. "archive/refs/heads/" .. version .. ".tar.gz"
+    end
+    local bare = erlangUtils.bare_release_name(version)
+    local tag = version:match("^OTP%-") and version or "OTP-" .. bare
+    local major = tonumber(bare:match("^(%d+)") or "")
+    if major and major <= 24 then
+        local dist = github .. "releases/download/" .. tag .. "/otp_src_" .. bare .. ".tar.gz"
+        if erlangUtils.url_exists(dist) then
+            return dist
+        end
+        -- Avoid another network request on a host that can generate configure.
+        if os.execute("command -v autoconf >/dev/null 2>&1") ~= 0 then
+            local configure = "https://raw.githubusercontent.com/erlang/otp/" .. tag .. "/configure"
+            if erlangUtils.url_exists(configure) == false then
+                print("Erlang/OTP " .. bare .. " needs autoconf to generate configure. Install autoconf and retry.")
+                return nil
+            end
+        end
+    end
+    return github .. "archive/refs/tags/" .. tag .. ".tar.gz"
+end
+
 --- Returns some pre-installed information, such as version number, download address, local files, etc.
 --- If checksum is provided, vfox will automatically check it for you.
 --- ctx.version is the version the user typed.
@@ -190,17 +217,10 @@ function PLUGIN:PreInstall(ctx)
                 return nil
             end
         end
-        -- Source archives: release versions are tags named OTP-<version>, while master and the
-        -- maint branches are branches of the repository and must be fetched from refs/heads.
-        local archive_ref
-        if erlang_version == "master" or erlang_version == "maint" or string.match(erlang_version, "^maint%-%d+$") then
-            archive_ref = "refs/heads/" .. erlang_version
-        elseif string.sub(erlang_version, 1, 4) == "OTP-" then
-            archive_ref = "refs/tags/" .. erlang_version
-        else
-            archive_ref = "refs/tags/OTP-" .. erlang_version
+        download_url = source_archive(erlang_version)
+        if download_url == nil then
+            return nil
         end
-        download_url = "https://github.com/erlang/otp/archive/" .. archive_ref .. ".tar.gz"
     end
 
     print("Download Erlang/OTP from " .. download_url)

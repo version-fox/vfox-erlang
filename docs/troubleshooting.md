@@ -12,8 +12,8 @@ Check:
 
 ```shell
 # Keep the full output and find the first error
-vfox install erlang@26.2.3 2>&1 | tee /tmp/otp-build.log
-grep -n -i "error" /tmp/otp-build.log | head -n 20
+vfox install erlang@26.2.3 2>&1 | tee ./otp-build.log
+grep -n -i "error" ./otp-build.log | head -n 20
 
 # Linux: the tools and headers the build needs
 command -v gcc make autoconf m4 xsltproc
@@ -27,7 +27,7 @@ Fix:
 
 - Install the packages listed in [source-build.md](source-build.md), then run the install again. If vfox still lists the version, uninstall it first with `vfox uninstall erlang@26.2.3`.
 - On macOS, if `configure` cannot find OpenSSL, point it at the Homebrew copy: `export OTP_CONFIGURE_ARGS="--with-ssl=$(brew --prefix openssl@3)"`.
-- If `OTP_CONFIGURE_ARGS` may be the cause, run `./configure --help` in the source directory, which is `<sdk>`. `vfox info erlang@26.2.3` shows the path.
+- If `OTP_CONFIGURE_ARGS` may be the cause, [download a fresh copy of the source and run `./configure --help`](source-build.md#when-the-build-fails). vfox removes the failed install directory.
 
 ## The source build stops before configure, naming a character in the install path
 
@@ -132,21 +132,19 @@ Symptom: after the download, `vfox install` reports that the Erlang/OTP install 
 
 Check (PowerShell):
 
+vfox removes the failed install. In an empty directory, replace `$url` with the URL from the `Download Erlang/OTP from` line. Match the version and the `win64` or `win32` installer in that line.
+
 ```pwsh
-# Where vfox keeps the installer: use the path that vfox info prints
-vfox info erlang@25.3.2.12
-Get-ChildItem -Path "<sdk>" -Filter "otp_win*.exe"
-
-# Can the installer be downloaded at all?
-Invoke-WebRequest -Method Head -UseBasicParsing -Uri "https://github.com/erlang/otp/releases/download/OTP-25.3.2.12/otp_win64_25.3.2.12.exe" | Select-Object StatusCode
+$url = 'https://github.com/erlang/otp/releases/download/OTP-25.3.2.12/otp_win64_25.3.2.12.exe'
+$installer = Join-Path $PWD (Split-Path $url -Leaf)
+Invoke-WebRequest -UseBasicParsing -Uri $url -OutFile $installer
+Get-Item $installer
 ```
-
-Replace `<sdk>` with the path that `vfox info` printed.
 
 Fix:
 
-- Double-click the same `.exe` to see the installer's own messages. The silent run hides them.
-- If the status code is not 200, the download is blocked or the release has no installer. Check the network, see [Downloads fail or time out](#downloads-fail-or-time-out), or choose a version that has an installer on the releases page.
+- Double-click the downloaded `.exe` to see the installer's own messages. The silent run hides them.
+- If the download fails, check whether the release includes this installer. Check the network, see [Downloads fail or time out](#downloads-fail-or-time-out), or choose a version that has an installer on the releases page.
 - If `vfox list erlang` still shows the failed version, remove it with `vfox uninstall erlang@25.3.2.12` before you retry.
 
 ## Windows arm64: the version has no build
