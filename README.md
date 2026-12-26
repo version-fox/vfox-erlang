@@ -60,11 +60,24 @@ Source builds install the EEP-48 documentation chunks, so `h(lists).` works in t
 
 If Erlang/OTP is already installed, from a distribution package, Homebrew, `make install`, asdf, mise or the Windows installer, vfox can use it instead of building another copy. This needs vfox 1.1.0 or later.
 
+In an interactive terminal, vfox lists the installations it can link and asks once whether to link them all. Use `vfox link --detect -y erlang` to skip the prompt and link the whole list.
+
 ```shell
-vfox link --detect erlang      # choose which installations to link
-vfox link --detect -y erlang   # link all of them
+vfox link --detect erlang
+```
+
+To link just one installation, give its version and path instead. This example assumes OTP 26.2.3 is installed in `/opt/erlang/otp26`.
+
+```shell
+vfox link erlang@26.2.3 /opt/erlang/otp26
+```
+
+Check the path and switch to the linked version. Use the OTP version number shown by `vfox list erlang`.
+
+```shell
+vfox list erlang
 eval "$(vfox activate bash)"
-vfox use -g erlang@26.2.3      # a linked version is named after its OTP version
+vfox use -g erlang@26.2.3
 ```
 
 `vfox uninstall` on a linked version only removes the link. See [docs/link.md](docs/link.md).

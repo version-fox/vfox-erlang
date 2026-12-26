@@ -60,11 +60,24 @@ macOS 预编译的分支名以 `-latest` 结尾，例如 `maint-27-latest` 和 `
 
 如果 Erlang/OTP 已经装在机器上（来自发行版软件包、Homebrew、`make install`、asdf、mise 或 Windows 安装器），vfox 可以直接使用它，而不必再构建一份。这需要 vfox 1.1.0 或更高版本。
 
+在交互式终端中，vfox 会列出可链接的安装，只问一次是否全部链接。要跳过确认并链接整个列表，可用 `vfox link --detect -y erlang`。
+
 ```shell
-vfox link --detect erlang      # 选择要链接的安装
-vfox link --detect -y erlang   # 链接扫描到的全部安装
+vfox link --detect erlang
+```
+
+如果只想链接其中一个版本，直接指定版本号和路径。下面以安装在 `/opt/erlang/otp26` 的 OTP 26.2.3 为例。
+
+```shell
+vfox link erlang@26.2.3 /opt/erlang/otp26
+```
+
+用 `vfox list erlang` 查看路径，再按列出的 OTP 版本号切换到已链接的版本。
+
+```shell
+vfox list erlang
 eval "$(vfox activate bash)"
-vfox use -g erlang@26.2.3      # 链接的版本以其 OTP 版本号命名
+vfox use -g erlang@26.2.3
 ```
 
 对链接的版本执行 `vfox uninstall` 只会删除链接。见 [docs/zh-CN/link.md](docs/zh-CN/link.md)。
