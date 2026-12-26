@@ -68,70 +68,35 @@ def write_legacy_prebuilt_versions():
     write_version_list("prebuilt_versions.txt", get_prebuilt_versions_from_bob("ubuntu-20.04"))
 
 
+def github_releases(repository):
+    """Only a successful empty page ends a release list. Any other failure must stop the update."""
+    api_url = f"https://api.github.com/repos/{repository}/releases"
+    for page in range(1, 21):
+        url = f"{api_url}?page={page}&per_page=100"
+        print(f"Fetching {url}...")
+        response = requests.get(url, headers=GITHUB_HEADERS, timeout=REQUEST_TIMEOUT)
+        if response.status_code != 200:
+            raise RuntimeError(f"Failed to fetch {url}: HTTP {response.status_code}")
+
+        releases = response.json()
+        if not isinstance(releases, list):
+            raise RuntimeError(f"Expected a release list from {url}")
+        if not releases:
+            return
+        yield from releases
+
+    raise RuntimeError(f"Exceeded the 20-page limit for {api_url}")
+
+
 def get_macos_prebuilt_versions():
-    """Fetch all available macOS prebuilt versions from erlef/otp_builds"""
-
-    # GitHub API URL for releases
-    api_url = "https://api.github.com/repos/erlef/otp_builds/releases"
-
-    all_versions = []
-    page = 1
-
-    try:
-        while True:
-            print(f"Fetching macOS prebuilt versions page {page}...")
-            url = f"{api_url}?page={page}&per_page=100"
-
-            response = requests.get(url, headers=GITHUB_HEADERS, timeout=REQUEST_TIMEOUT)
-            if response.status_code != 200:
-                break
-
-            releases = response.json()
-            if not releases:
-                break
-
-            for release in releases:
-                tag_name = release["tag_name"]
-                assets = release["assets"]
-
-                # Check if there are macOS related assets
-                has_macos_assets = False
-                for asset in assets:
-                    asset_name = asset["name"]
-                    # Check if contains macOS related filename patterns
-                    if any(
-                        pattern in asset_name.lower()
-                        for pattern in [
-                            "macos",
-                            "darwin",
-                            "osx",
-                            "aarch64-apple",
-                            "x86_64-apple",
-                            "arm64.tar.gz",
-                            "amd64.tar.gz",
-                        ]
-                    ):
-                        has_macos_assets = True
-                        break
-
-                if has_macos_assets:
-                    # Remove 'OTP-' prefix except for special versions like master-latest
-                    processed_version = tag_name
-                    if processed_version.startswith("OTP-"):
-                        processed_version = processed_version[4:]  # Remove 'OTP-' prefix
-                    all_versions.append(processed_version)
-                    print(f"Found macOS version: {tag_name} -> {processed_version}")
-
-            page += 1
-            # Limit maximum pages to avoid infinite loop
-            if page > 20:
-                break
-
-    except Exception as e:
-        print(f"Error fetching macOS prebuilt data: {e}")
-        return []
-
-    return all_versions
+    """Fetch all available macOS prebuilt versions from erlef/otp_builds."""
+    patterns = ("macos", "darwin", "osx", "aarch64-apple", "x86_64-apple", "arm64.tar.gz", "amd64.tar.gz")
+    versions = []
+    for release in github_releases("erlef/otp_builds"):
+        if any(pattern in asset["name"].lower() for asset in release["assets"] for pattern in patterns):
+            # Keep branch names such as master-latest.
+            versions.append(release["tag_name"].removeprefix("OTP-"))
+    return versions
 
 
 def get_all_version():
@@ -162,10 +127,7 @@ if __name__ == "__main__":
     print("\nFetching macOS prebuilt versions...")
     macos_versions = get_macos_prebuilt_versions()
     if macos_versions:
-        macos_versions.sort(reverse=True)
-        with open("macos_prebuilt_versions.txt", "w", encoding="utf-8") as file:
-            for version in macos_versions:
-                file.write(version + "\n")
+        write_version_list("macos_prebuilt_versions.txt", macos_versions)
         print(f"Found {len(macos_versions)} macOS prebuilt versions, saved to macos_prebuilt_versions.txt")
     else:
         print("No macOS prebuilt versions found.")
