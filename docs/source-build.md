@@ -73,6 +73,22 @@ On macOS, if `configure` cannot find OpenSSL, point it at the Homebrew copy:
 export OTP_CONFIGURE_ARGS="--with-ssl=$(brew --prefix openssl@3)"
 ```
 
+#### Older OTP releases and OpenSSL
+
+If OTP 23.3.4 stops in `lib/crypto` with an undeclared `FIPS_mode`, check `openssl version` and the OpenSSL path in the configure output. [OpenSSL 3 removed that API](https://docs.openssl.org/3.0/man7/migration_guide/). Prefer a current OTP release that supports your system libraries.
+
+To reproduce an older build on Linux, use a separate, compatible OpenSSL installation. Replace the example path with its absolute prefix containing `include` and `lib`. Keep that directory available at runtime. [OTP's SSL options](https://www.erlang.org/docs/23/installation_guide/install.html) let you select it for this build without replacing the system libraries.
+
+```shell
+ssl_root=/opt/otp-build/openssl
+OTP_CONFIGURE_ARGS="--with-ssl=$ssl_root --with-ssl-rpath=yes" vfox install -y erlang@23.3.4
+vfox exec erlang@23.3.4 -- erl -noshell -eval '{ok, _} = application:ensure_all_started(ssl), io:format("~p~n", [crypto:info_lib()]), halt().'
+```
+
+#### Headless builds without wx
+
+When building an older tag without wx, a `behaviour wx_object undefined` error in `lib/debugger` means a remaining application needs wx. Either install the matching wxWidgets development files or, for a headless build, exclude the dependent applications together with wx using `--without-wx --without-debugger --without-observer --without-et`.
+
 ### DOC_TARGETS
 
 The default `chunks` builds EEP-48 documentation chunks. They let `h(lists).` and `shell_docs` show documentation in the Erlang shell, and let editor language servers show documentation hints. Setting another value changes what `make docs` builds, and `h(lists).` may stop working. Check it after an install, as described below.
