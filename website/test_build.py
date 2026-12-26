@@ -118,6 +118,8 @@ class TourTests(unittest.TestCase):
                     "vfox link --detect erlang",
                 },
             )
+            # Linking one path is an alternative to detection. Keep it independently copyable.
+            self.assertIn("vfox link erlang@26.2.3 /opt/erlang/otp26", commands)
             for platform in ("true", "ubuntu-22.04"):
                 self.assertIn(
                     "vfox add erlang\n"

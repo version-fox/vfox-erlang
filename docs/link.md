@@ -8,10 +8,13 @@ Linking needs vfox 1.1.0 or later. Check your version with `vfox --version`.
 
 ## Find and link installations
 
+In an interactive terminal, vfox lists the installations it can link and asks once whether to link them all. Answer `y` to link the whole list or `n` to link none.
+
 ```shell
-vfox link --detect erlang      # list what is found and choose which to link
-vfox link --detect -y erlang   # link everything that is found
+vfox link --detect erlang
 ```
+
+Use `vfox link --detect -y erlang` to link the whole list without a prompt, including in scripts. To link only one installation, [give its version and path](#link-an-installation-by-hand) instead.
 
 After linking, use a version the same way as an installed one:
 
@@ -55,7 +58,7 @@ An installation outside these locations is not found. Link it by hand, as descri
 ## Link an installation by hand
 
 ```shell
-vfox link erlang@26.2.3 /usr/lib/erlang
+vfox link erlang@26.2.3 /opt/erlang/otp26
 ```
 
 The path must be one of these:
