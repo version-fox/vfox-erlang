@@ -193,8 +193,8 @@ html[lang="en"] h1 { font-size: clamp(40px, 4.5vw, 62px); line-height: 1.06; let
 .play:hover .play-label { transform: translateY(-2px); }
 .play svg { color: var(--accent); }
 .play small { color: var(--muted); font: 12px var(--mono); }
-.tour figcaption { position: relative; display: grid; grid-template-columns: 1fr auto; align-items: start; column-gap: 10px; font-size: 14px; }
-.timeline { display: flex; align-items: center; gap: 6px; padding-block: 9px; border-bottom: 1px solid var(--line); grid-column: 1/-1; }
+.tour figcaption { position: relative; display: flex; flex-wrap: wrap; align-items: flex-start; column-gap: 10px; font-size: 14px; }
+.timeline { display: flex; align-items: center; gap: 6px; padding-block: 9px; border-bottom: 1px solid var(--line); flex-basis: 100%; }
 .timeline button, .transcript time button {
   border: 0; min-width: 44px; min-height: 44px; border-radius: 7px; padding: 0;
   background: transparent; color: var(--accent); display: grid; place-items: center;
@@ -206,16 +206,16 @@ html[lang="en"] h1 { font-size: clamp(40px, 4.5vw, 62px); line-height: 1.06; let
 .timeline .count { font-size: 12px; color: var(--muted); }
 .timeline .chapter b { font-weight: 550; }
 .notice { position: absolute; right: 0; top: 62px; background: var(--ink); color: var(--paper); padding: 5px 12px; border-radius: 6px; z-index: 2; }
-.media-error { grid-column: 1/-1; color: var(--muted); }
+.media-error { flex-basis: 100%; color: var(--muted); }
 .download, .transcript summary { display: flex; align-items: center; gap: 5px; min-height: 48px; cursor: pointer; color: var(--muted); }
 .download:hover, .transcript summary:hover { color: var(--accent); }
 .transcript summary { list-style: none; }
 .transcript summary::-webkit-details-marker { display: none; }
 .transcript summary::before { content: "+"; font: 18px var(--mono); color: var(--accent); }
 .transcript[open] summary::before { content: "−"; }
-.transcript { min-width: 0; }
-.transcript[open] { grid-column: 1/-1; }
-.transcript[open] + .download { grid-column: 1/-1; justify-self: end; }
+.transcript { min-width: 0; flex: 1 0 auto; max-width: 100%; }
+.transcript[open] { flex-basis: 100%; }
+.download { margin-inline-start: auto; }
 .resources { display: flex; flex-wrap: wrap; gap: 0 20px; }
 .resources a { display: inline-flex; align-items: center; gap: 5px; min-height: 44px; color: var(--accent); }
 .resources a:hover { text-decoration: underline; text-underline-offset: 4px; }
@@ -314,3 +314,16 @@ html[lang="en"] h1 { font-size: clamp(40px, 4.5vw, 62px); line-height: 1.06; let
 @media (prefers-reduced-motion: reduce) {
   .paths button:hover, .play:hover .play-label { transform: none; }
 }
+
+.music {
+  display: inline-flex; align-items: center; gap: 5px; min-height: 48px;
+  border: 0; padding: 0 4px; background: none; color: var(--accent);
+  font: inherit; font-weight: 600; white-space: nowrap; cursor: pointer;
+}
+.music svg { fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linejoin: round; }
+.music span {
+  min-width: 2.6em; padding: 1px 5px; border: 1px solid currentColor; border-radius: 99px;
+  text-align: center; font-size: 12px; line-height: 1.4;
+}
+.music[aria-pressed="true"] span { background: var(--accent); color: white; border-color: var(--accent); }
+.music:hover { text-decoration: underline; text-underline-offset: 3px; }

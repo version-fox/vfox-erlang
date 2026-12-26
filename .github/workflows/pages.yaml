@@ -58,10 +58,10 @@ jobs:
           sudo apt-get install -y --no-install-recommends ffmpeg fonts-dejavu-core
           npm ci --prefix website --ignore-scripts --no-audit --no-fund
           node website/render-tour.js
-      - name: Decode both video formats
+      - name: Decode picture and music in both formats
         run: |
           for video in website/assets/tour.mp4 website/assets/tour.webm; do
-            ffmpeg -nostdin -v error -xerror -i "$video" -map 0:v:0 -f null -
+            ffmpeg -nostdin -v error -xerror -i "$video" -map 0:v:0 -map 0:a:0 -f null -
           done
       - name: Check localized media, chapters and transcripts
         run: python3 -m unittest discover -s website

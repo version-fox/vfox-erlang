@@ -170,7 +170,7 @@ function enableTour() {
   });
   video.addEventListener("timeupdate", () => highlight(video.currentTime));
   video.addEventListener("loadedmetadata", () => {
-    // Some WebKit versions do not select a default track for silent video.
+    // Show the page language even when WebKit leaves both tracks disabled.
     for (const track of video.querySelectorAll("track")) {
       track.track.mode = track.default ? "showing" : "disabled";
     }
@@ -188,6 +188,7 @@ function enableTour() {
 }
 
 function fallback() {
+  music.hidden = true;
   video.controls = true;
   toolbar.hidden = true;
   play.hidden = true;
@@ -195,8 +196,27 @@ function fallback() {
   tour.querySelector(".media-error").hidden = false;
   for (const button of transcript.querySelectorAll("time button")) button.replaceWith(button.textContent);
 }
+const music = document.querySelector(".music");
+function syncMusic() {
+  const on = !video.muted && video.volume > 0;
+  music.setAttribute("aria-pressed", String(on));
+  music.querySelector("span").textContent = on ? music.dataset.on : music.dataset.off;
+}
+
 const sources = [...video.querySelectorAll("source")];
 if (sources.some(source => video.canPlayType(source.type))) {
+  music.addEventListener("click", () => {
+    if (video.volume === 0) {
+      video.volume = 0.5;
+      video.muted = false;
+    } else {
+      video.muted = !video.muted;
+    }
+    syncMusic();
+  });
+  video.addEventListener("volumechange", syncMusic);
+  syncMusic();
+  music.hidden = false;
   video.addEventListener("error", fallback, { once: true });
   sources.at(-1).addEventListener("error", fallback, { once: true });
   enableTour();

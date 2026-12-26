@@ -82,9 +82,10 @@ def build(destination, base_url=None):
     # The renderer embeds the timeline digest in both videos. Caption-only
     # edits live in locales/ and never require a video re-encode.
     marker = b"tour.json:" + hashlib.sha256(timeline).hexdigest().encode("ascii")
+    marker += b" music.js:" + hashlib.sha256((ROOT / "music.js").read_bytes()).hexdigest().encode("ascii")
     for video in ("tour.mp4", "tour.webm"):
         if marker not in rendered_asset(video).read_bytes():
-            raise ValueError(f"{video} and tour.json differ. Run node website/render-tour.js")
+            raise ValueError(f"{video} is out of sync with tour.json or music.js. Run node website/render-tour.js")
     rendered_asset("tour.webp")
     default_url = config.pop("site_url")
     base_url = (base_url or default_url).rstrip("/")
