@@ -28,13 +28,8 @@ function PLUGIN:PreUse(ctx)
         sdkInfo = installed[erlangUtils.other_release_spelling(input_version)]
     end
     if sdkInfo == nil then
-        error(
-            "Erlang/OTP "
-                .. tostring(input_version)
-                .. " is not installed. Run: vfox install erlang@"
-                .. tostring(input_version)
-                .. " or link it with: vfox link --detect erlang"
-        )
+        -- Let vfox resolve an installed prefix or install the requested release for exec.
+        return nil
     end
 
     --- return the version information
