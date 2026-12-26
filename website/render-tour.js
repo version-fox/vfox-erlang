@@ -51,14 +51,15 @@ function rect(x, y, w, h, r, color) {
 }
 
 // Three separately moving, beveled plates form an isometric stack of releases.
-function stack(logo, x, y, scale, t) {
+function stack(logo, x, y, scale, t = 2.25) {
   ctx.save();
   ctx.translate(x, y);
   ctx.scale(scale, scale);
   const colors = [["#771435", "#ee3458"], ["#b7284e", "#ff8a9b"], ["#e88a98", paper]];
   for (let i = 0; i < colors.length; i++) {
     const lift = 1 - ease((t - i * 0.14) / 0.8);
-    const bob = 8 * Math.sin(2 * t - i * 0.55);
+    // Let the plates settle before the first command appears.
+    const bob = 8 * Math.sin(2 * t - i * 0.55) * (1 - ease((t - 1) / 1.25));
     ctx.save();
     ctx.globalAlpha = 1 - lift;
     ctx.translate(0, (1 - i) * 96 + bob - lift * 170);
@@ -103,7 +104,7 @@ function chapter(logo, index, elapsed) {
   text("vfox-erlang", 66, 76, 29, pink);
   const counter = [index, steps.length - 1].map(n => String(n).padStart(2, "0")).join(" / ");
   text(counter, 940, 76, 26, pink);
-  stack(logo, 1150, 111, 0.32, elapsed + 1.3);
+  stack(logo, 1150, 111, 0.32);
   text(title, 62, 181 + (1 - ease(elapsed / 0.45)) * 30, 82, paper, sans, 700);
   rect(60, 222, 1160, 315, 19, "#49192d");
   rect(60, 222, 1160, 63, 19, "#61223a");
@@ -136,14 +137,20 @@ async function render() {
   cover(logo, 2);
   const poster = canvas.toBuffer("image/webp", 92);
   const temporary = ext => join(__dirname, "tour.partial." + ext);
-  const shared = ["-pix_fmt", "yuv420p", "-g", String(2 * fps), "-metadata", "comment=tour.json:" + source];
+  // Give every chapter a keyframe. A short first group helps the player start
+  // while the rest of the video is still downloading.
+  const keyframes = [0, 1, ...steps.slice(1).map(step => step.at)];
+  const shared = [
+    "-fflags", "+bitexact", "-pix_fmt", "yuv420p", "-g", String(5 * fps),
+    "-force_key_frames", keyframes.join(","), "-metadata", "comment=tour.json:" + source
+  ];
   const encoder = spawn("ffmpeg", [
     "-loglevel", "error", "-y", "-f", "rawvideo", "-pixel_format", "rgba",
     "-video_size", "1280x720", "-framerate", String(fps), "-i", "-",
-    ...shared, "-c:v", "libx264", "-profile:v", "high", "-level:v", "3.1",
-    "-crf", "19", "-movflags", "+faststart", temporary("mp4"),
+    ...shared, "-c:v", "libx264", "-threads", "4", "-profile:v", "high", "-level:v", "3.1",
+    "-preset", "slow", "-crf", "19", "-movflags", "+faststart", temporary("mp4"),
     ...shared, "-c:v", "libvpx-vp9", "-crf", "32", "-b:v", "0", "-row-mt", "1",
-    "-threads", "4", "-cpu-used", "3",
+    "-threads", "4", "-cpu-used", "1",
     // Let browsers seek to a chapter before the full WebM has downloaded.
     "-cues_to_front", "1", temporary("webm")
   ], { stdio: ["pipe", "inherit", "inherit"] });

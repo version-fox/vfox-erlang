@@ -161,6 +161,17 @@ html[lang="en"] h1 { font-size: clamp(40px, 4.5vw, 62px); line-height: 1.06; let
 .tour { margin: 0; min-width: 0; scroll-margin-block-start: 24px; }
 .player { position: relative; overflow: hidden; background: var(--screen); border-radius: var(--radius); }
 .player video { display: block; width: 100%; height: auto; aspect-ratio: 16 / 9; }
+/* On narrow players, native controls push captions over the last terminal rows.
+   Check the enhanced timeline too, since the static poster has controls. */
+.player { container-type: inline-size; }
+@container (max-width: 900px) {
+  .tour:has(.timeline:not([hidden])) .player video[controls]:not(:fullscreen) {
+    --control-space: clamp(0px, 135px - 15cqw, 80px);
+    height: calc(56.25cqw + var(--control-space));
+    object-fit: contain;
+    object-position: center top;
+  }
+}
 .player video:focus-visible, .play:focus-visible { outline-color: white; outline-offset: -5px; }
 .play {
   position: absolute; inset: 0; display: flex; justify-content: flex-start; align-items: end;

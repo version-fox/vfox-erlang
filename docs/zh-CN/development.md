@@ -89,11 +89,13 @@ Linux 预编译搜索直接读取 Bob 为当前架构和所选 Ubuntu 发行版�
 
 ## 网站
 
-在本地构建文档网站：
+首次预览需要先生成视频和图片。[网站说明](../../website/README.md) 列出了 Node.js、FFmpeg 和字体依赖。后续只改翻译时可以直接运行 Python 构建。
 
-```shell
-python3 website/build.py
+```sh
+npm ci --prefix website --ignore-scripts --no-audit --no-fund
+node website/render-tour.js
 python3 -m unittest discover -s website
+python3 website/build.py
 npx --yes http-server@14.1.1 _site -a 127.0.0.1 -p 8080 -c-1
 ```
 

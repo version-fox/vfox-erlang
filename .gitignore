@@ -26,3 +26,9 @@ website/tour.partial.mp4
 website/tour.partial.webm
 __pycache__/
 .ruff_cache/
+
+# Pages renders these files before building both locales.
+/website/node_modules/
+/website/assets/tour.mp4
+/website/assets/tour.webm
+/website/assets/tour.webp
