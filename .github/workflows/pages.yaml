@@ -54,6 +54,8 @@ jobs:
         env:
           SITE_URL: ${{ steps.pages.outputs.base_url }}
         run: python3 website/build.py --base-url "$SITE_URL"
+      - name: Check command and chapter link copying in Chrome
+        run: python3 website/check_copy.py
       - uses: actions/upload-pages-artifact@v5
         with:
           path: _site
