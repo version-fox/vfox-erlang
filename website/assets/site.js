@@ -51,30 +51,46 @@ for (const link of document.querySelectorAll("[data-language]")) {
   link.addEventListener("focus", localize);
 }
 
+// Commands and chapter links share one live region and one feedback timer.
+let latestCopy = 0;
+let activeFeedback;
+let resetTimer;
+
+function resetCopy() {
+  if (!activeFeedback) return;
+  if (activeFeedback.tagName === "OUTPUT") activeFeedback.hidden = true;
+  else activeFeedback.textContent = labels.copy;
+  status.textContent = "";
+  activeFeedback = null;
+}
+
 async function copy(text, feedback, done, selection) {
-  clearTimeout(feedback.timer);
-  let message = done;
+  const request = ++latestCopy;
+  clearTimeout(resetTimer);
+  resetCopy();
+  let copied = false;
   try {
     await navigator.clipboard.writeText(text);
+    copied = true;
   } catch {
-    if (selection) {
-      const range = document.createRange();
-      range.selectNodeContents(selection);
-      getSelection().removeAllRanges();
-      getSelection().addRange(range);
-      message = labels.copy_error;
-    } else {
+    // Offer manual copying only if this is still the most recent click.
+  }
+  if (request !== latestCopy) return;
+  if (!copied) {
+    if (!selection) {
       window.prompt(feedback.title, text);
       return;
     }
+    const range = document.createRange();
+    range.selectNodeContents(selection);
+    getSelection().removeAllRanges();
+    getSelection().addRange(range);
   }
-  status.textContent = message;
+  activeFeedback = feedback;
   feedback.hidden = false;
-  feedback.textContent = message;
-  feedback.timer = setTimeout(() => {
-    if (feedback.tagName === "OUTPUT") feedback.hidden = true;
-    else feedback.textContent = labels.copy;
-  }, 2300);
+  feedback.textContent = copied ? done : labels.copy_error;
+  status.textContent = feedback.textContent;
+  resetTimer = setTimeout(resetCopy, 2300);
 }
 
 function wireCopy(button, code) {
