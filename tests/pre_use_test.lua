@@ -16,8 +16,6 @@ local test = require("vfox.test")
 
 local plugin = test.load({ os = "linux", arch = "amd64", env = {} })
 
--- The count lives in a table: vfox's Lua VM (gopher-lua) can show a stale value for a
--- local captured by a closure after a pcall, which made the printed count wrong.
 local counter = { checks = 0 }
 local function check(condition, message)
     assert(condition, message)
@@ -30,11 +28,11 @@ local installed = {
 local result = plugin:PreUse({ version = "26.2.3", installedSdks = installed })
 check(result.version == "26.2.3", "installed version is returned")
 
-local ok, err = pcall(plugin.PreUse, plugin, { version = "24.1", installedSdks = installed })
-check(not ok and string.find(err, "is not installed", 1, true) ~= nil, "missing version: " .. tostring(err))
-
-ok, err = pcall(plugin.PreUse, plugin, { version = "24.1" })
-check(not ok and string.find(err, "vfox install erlang@24.1", 1, true) ~= nil, "no installedSdks: " .. tostring(err))
+-- A nil result lets vfox select the newest installed patch or install a missing release for exec.
+check(plugin:PreUse({ version = "26", installedSdks = installed }) == nil, "major prefix goes to vfox")
+check(plugin:PreUse({ version = "26.2", installedSdks = installed }) == nil, "minor prefix goes to vfox")
+check(plugin:PreUse({ version = "24.1", installedSdks = installed }) == nil, "missing release goes to vfox")
+check(plugin:PreUse({ version = "24.1" }) == nil, "no installedSdks on first use")
 
 -- A release can be installed with or without the OTP- prefix. Either spelling finds it, and an
 -- exact match wins when both are installed.
@@ -53,14 +51,7 @@ local both = {
     ["OTP-29.1.2"] = { path = "/sdk/erlang/OTP-29.1.2", name = "erlang", version = "OTP-29.1.2" },
 }
 check(plugin:PreUse({ version = "29.1.2", installedSdks = both }).version == "29.1.2", "an exact match wins")
-ok, err = pcall(
-    plugin.PreUse,
-    plugin,
-    { version = "master", installedSdks = { ["OTP-master"] = { version = "OTP-master" } } }
-)
-check(
-    not ok and string.find(err, "is not installed", 1, true) ~= nil,
-    "branches have no other spelling: " .. tostring(err)
-)
+result = plugin:PreUse({ version = "master", installedSdks = { ["OTP-master"] = { version = "OTP-master" } } })
+check(result == nil, "branches have no other spelling")
 
 print("pre_use_test: " .. counter.checks .. " checks passed")

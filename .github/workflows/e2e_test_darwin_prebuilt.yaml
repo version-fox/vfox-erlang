@@ -54,7 +54,11 @@ jobs:
         run: |
           export USE_PREBUILT_OTP=true
           vfox install erlang@26.2.3
+          # Use the installed prefix before any exact version is active.
+          vfox exec erlang@26 -- erl -noshell -eval '"26" = erlang:system_info(otp_release), halt().'
           eval "$(vfox activate bash)"
+          vfox use -g erlang@26
+          vfox current erlang | grep -F '26.2.3'
           vfox use -g erlang@26.2.3
           eval "$(vfox activate bash)"
           echo "===============PATH==============="

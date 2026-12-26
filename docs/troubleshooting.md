@@ -234,7 +234,7 @@ Replace `host:port` with your proxy. The [vfox configuration guide](https://vfox
 
 ## vfox use says the version is not installed
 
-Symptom: with vfox activated, `vfox use erlang@26.2.3` stops with `Erlang/OTP 26.2.3 is not installed.`
+Symptom: with vfox activated, `vfox use erlang@26.2.3` stops with `erlang@26.2.3 is not installed`
 
 Check:
 
@@ -245,6 +245,8 @@ vfox list erlang
 Fix:
 
 - Install the version with `vfox install erlang@26.2.3`, or link an installation that is already on the machine with `vfox link --detect erlang`. See [link.md](link.md).
+
+With `28.0.2` and `28.1` installed, `vfox use erlang@28` selects `28.1`. On vfox 1.1.1 and later, `vfox exec erlang@28 -- erl -version` also matches installed versions by prefix. If no installed version matches, `use` reports the missing version and `exec` tries to install it. For that first install, give a full version from the search results, for example `vfox exec erlang@26.2.3 -- erl -version`.
 
 ## The same release is installed twice
 
