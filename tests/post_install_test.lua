@@ -106,7 +106,8 @@ run_post_install("linux", "amd64", { USE_PREBUILT_OTP = "ubuntu-22.04" }, {
     sdkInfo = { erlang = { path = "/home/jane/.vfox/erlang/v-26.2.3", version = "26.2.3" } },
 })
 check(
-    recorded.commands[1] == "cd '/home/jane/.vfox/erlang/v-26.2.3' && ./Install -cross -sasl",
+    recorded.commands[1]
+        == "cd '/home/jane/.vfox/erlang/v-26.2.3' && ./Install -cross -sasl '/home/jane/.vfox/erlang/v-26.2.3'",
     "prebuilt install command: " .. recorded.commands[1]
 )
 
@@ -167,8 +168,19 @@ run_post_install("linux", "amd64", { USE_PREBUILT_OTP = "ubuntu-22.04" }, {
     sdkInfo = { erlang = { path = "/home/jane doe/.vfox/cache/erlang/v-26.2.3", version = "26.2.3" } },
 })
 check(
-    recorded.commands[1] == "cd '/home/jane doe/.vfox/cache/erlang/v-26.2.3' && ./Install -cross -sasl",
+    recorded.commands[1]
+        == "cd '/home/jane doe/.vfox/cache/erlang/v-26.2.3' && ./Install -cross -sasl '/home/jane doe/.vfox/cache/erlang/v-26.2.3'",
     "prebuilt install with a space: " .. tostring(recorded.commands[1])
+)
+
+-- OTP 24 writes the final root to a double-quoted shell assignment via sed.
+-- Keep the directory used for cd literal and escape only the replacement argument.
+run_post_install("linux", "amd64", { USE_PREBUILT_OTP = "ubuntu-24.04" }, {
+    sdkInfo = { erlang = { path = [[/opt/OT&P; $HOME]], version = "24.3.4.17" } },
+})
+check(
+    recorded.commands[1] == [[cd '/opt/OT&P; $HOME' && ./Install -cross -sasl '/opt/OT\&P\; \\$HOME']],
+    "shell and sed characters in the prebuilt root: " .. recorded.commands[1]
 )
 
 -- A failed install names the required utilities, spelled as in OTP's documentation, for a prebuilt install and
