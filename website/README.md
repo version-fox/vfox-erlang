@@ -35,4 +35,6 @@ For changes to commands, outputs, chapter boundaries or artwork, edit `tour.json
 
 Commit the source files and the npm lockfile when dependencies change. Pages generates `tour.mp4`, `tour.webm` and `tour.webp` under `website/assets/` before running the tests. Git ignores these outputs. Run `node website/render-tour.js` again after changing the film or artwork. Caption-only edits need just the Python build once the media exists. Browsers without H.264 support can play the VP9 WebM. Both video files carry the SHA-256 of `tour.json` in their metadata. A stale recording fails the build. Check the poster, both caption choices, each chapter jump and the final frame at desktop and mobile widths. The original Erlang logo stays in `assets/logo.svg` with its source in `assets/LOGO-SOURCE.txt`.
 
+At 568 × 320 and 844 × 390, open each language at `#tour`. Tap Play, then jump to 00:16 to pin OTP. After each tap, check that the full picture, captions and seek bar fit without scrolling by hand.
+
 The Pages workflow builds pull requests, deploys the default branch and refreshes from trusted main after a successful plugin publication, including tag releases.
