@@ -51,7 +51,7 @@ The archive is checked before it is unpacked. Bob's `builds.txt` publishes the S
 - If `builds.txt` cannot be read when the install starts, the plugin prints a note and installs without the check.
 - A branch build, such as `master` or `maint-27`, is rebuilt under the same name, so its line in `builds.txt` changes with each rebuild. If the check fails right after a rebuild, the index and the archive may not match yet. Wait a few minutes, then install again.
 
-After the archive is unpacked, the plugin runs the `Install` script that comes with OTP (`./Install -cross -sasl`) in the install directory.
+After unpacking the archive, the plugin runs `./Install -cross -sasl <sdk>` inside the SDK directory. OTP 24 and earlier need this final path to start `erl`. If an older installation tries to start `/erts-…/bin/erlexec` and its `bin/erl` contains `ROOTDIR=""`, update the plugin and reinstall that version with the same `USE_PREBUILT_OTP` setting.
 
 Branch versions:
 

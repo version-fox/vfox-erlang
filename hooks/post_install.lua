@@ -52,8 +52,11 @@ function PLUGIN:PostInstall(ctx)
                 error("Erlang/OTP install failed during file organization, please check the stdout for details.")
             end
         else
-            -- Linux installation using the Install script
-            local install_cmd = "cd " .. install_path .. " && ./Install -cross -sasl"
+            -- With -cross, Install reads the files in cwd but writes the final root from its
+            -- last argument. OTP before 25 cannot recover from an empty root. Escape for the
+            -- double-quoted assignment in bin/erl, then for Install's sed replacement.
+            local root = path:gsub('([\\"$`])', "\\%1"):gsub("([\\&;\n])", "\\%1")
+            local install_cmd = "cd " .. install_path .. " && ./Install -cross -sasl " .. erlangUtils.shell_quote(root)
             local status = os.execute(install_cmd)
             if status ~= 0 then
                 error(

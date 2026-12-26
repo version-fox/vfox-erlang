@@ -51,7 +51,7 @@ https://builds.hex.pm/builds/otp/<arch>/<USE_PREBUILT_OTP>/<name>.tar.gz
 - 如果安装开始时读不到 `builds.txt`，插件会打印一条说明，然后不做校验继续安装。
 - 分支构建（如 `maint-27`、`master`）会以同一个名字反复重新构建，因此它在 `builds.txt` 中的那一行会随每次重建而变化。刚重新构建后校验失败，可能是索引和压缩包还没有对齐，等几分钟再安装即可。
 
-压缩包解压后，插件会在安装目录中执行 OTP 自带的 `Install` 脚本（`./Install -cross -sasl`）。
+解压后，插件会在 SDK 安装目录中执行 `./Install -cross -sasl <sdk>`。OTP 24 及更早版本需要这个完整路径才能启动 `erl`。如果旧安装尝试从 `/erts-…/bin/erlexec` 启动，且 `bin/erl` 中写着 `ROOTDIR=""`，请更新插件，再用原来的 `USE_PREBUILT_OTP` 设置重新安装该版本。
 
 分支版本：
 
