@@ -89,11 +89,13 @@ Linux prebuilt searches read Bob's `builds.txt` for the selected architecture an
 
 ## Website
 
-Build the documentation site locally:
+Render the video and artwork before the first preview. See the [site guide](../website/README.md) for the Node.js, FFmpeg and font requirements. For translation-only edits, rerun the Python build.
 
-```shell
-python3 website/build.py
+```sh
+npm ci --prefix website --ignore-scripts --no-audit --no-fund
+node website/render-tour.js
 python3 -m unittest discover -s website
+python3 website/build.py
 npx --yes http-server@14.1.1 _site -a 127.0.0.1 -p 8080 -c-1
 ```
 

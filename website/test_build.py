@@ -21,6 +21,7 @@ import tempfile
 import unittest
 from html.parser import HTMLParser
 from pathlib import Path
+from unittest.mock import patch
 
 import build
 
@@ -52,6 +53,19 @@ class TourTests(unittest.TestCase):
         folder = tempfile.TemporaryDirectory(dir=build.ROOT.parent)
         self.addCleanup(folder.cleanup)
         self.site = Path(folder.name)
+
+    def test_clean_checkout_explains_how_to_generate_missing_media(self):
+        source = build.ROOT
+        for name in ("site.json", "tour.json"):
+            (self.site / name).write_bytes((source / name).read_bytes())
+        assets = self.site / "assets"
+        assets.mkdir()
+        with patch.object(build, "ROOT", self.site):
+            for name in ("tour.mp4", "tour.webm", "tour.webp"):
+                with self.subTest(name=name):
+                    with self.assertRaisesRegex(ValueError, f"Missing {name}.*npm ci.*render-tour"):
+                        build.build(self.site / "_site")
+                    (assets / name).write_bytes((source / "assets" / name).read_bytes())
 
     def test_each_route_has_working_media_and_matching_local_cues(self):
         build.build(self.site, "https://example.org/plugins/erlang/")

@@ -4,9 +4,11 @@
 
 ## Preview
 
-Build with Python 3.10 or newer from the repository root. The Pages build uses only the standard library.
+Run these commands from the repository root. Use Python 3.10+, Node.js 24 with npm, FFmpeg with libx264, libvpx-vp9 and `cues_to_front` support, and the DejaVu Sans and DejaVu Sans Mono fonts (or Helvetica Neue and Menlo on macOS). On Ubuntu 24.04, install `ffmpeg` and `fonts-dejavu-core`.
 
 ```sh
+npm ci --prefix website --ignore-scripts --no-audit --no-fund
+node website/render-tour.js
 python3 website/build.py
 python3 -m unittest discover -s website
 npx --yes http-server@14.1.1 _site -a 127.0.0.1 -p 8080 -c-1
@@ -29,14 +31,8 @@ The silent animation shows a macOS prebuilt install with vfox 1.1.1 and OTP 26.2
 
 For translations, change the `tour_<id>` messages in both locales and run the normal build. It generates the two WebVTT files and both transcripts from the same timeline.
 
-For changes to commands, outputs, chapter boundaries or artwork, edit `tour.json` or `render-tour.js`. Times are whole seconds from zero. Verify the example in a fresh project first. Regeneration alone needs Node.js 22+, FFmpeg with libx264 and libvpx-vp9 and the canvas package. Run from the repository root with the local dependency under the ignored .tour-tools directory.
+For changes to commands, outputs, chapter boundaries or artwork, edit `tour.json` or `render-tour.js`. Times are whole seconds from zero. Verify the example in a fresh project first.
 
-```sh
-npm install --prefix .tour-tools --no-save --no-package-lock @napi-rs/canvas@0.1.80
-NODE_PATH="$PWD/.tour-tools/node_modules" node website/render-tour.js
-python3 website/build.py
-```
-
-Commit the updated MP4, WebM and WebP in `website/assets/` with the source changes. Browsers without H.264 support can play the VP9 WebM. Both video files carry the SHA-256 of `tour.json` in their metadata. A stale recording fails the build. Check the poster, both caption choices, each chapter jump and the final frame at desktop and mobile widths. The original Erlang logo stays in `assets/logo.svg` with its source in `assets/LOGO-SOURCE.txt`.
+Commit the source files and the npm lockfile when dependencies change. Pages generates `tour.mp4`, `tour.webm` and `tour.webp` under `website/assets/` before running the tests. Git ignores these outputs. Run `node website/render-tour.js` again after changing the film or artwork. Caption-only edits need just the Python build once the media exists. Browsers without H.264 support can play the VP9 WebM. Both video files carry the SHA-256 of `tour.json` in their metadata. A stale recording fails the build. Check the poster, both caption choices, each chapter jump and the final frame at desktop and mobile widths. The original Erlang logo stays in `assets/logo.svg` with its source in `assets/LOGO-SOURCE.txt`.
 
 The Pages workflow builds pull requests, deploys the default branch and refreshes from trusted main after a successful plugin publication, including tag releases.
