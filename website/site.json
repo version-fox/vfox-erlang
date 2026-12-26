@@ -17,6 +17,7 @@
   "linux_hint": "autoconf · m4 · ncurses · OpenSSL",
   "macos_hint": "brew install autoconf libxslt fop wxwidgets openssl",
   "link_code": "vfox link --detect erlang",
+  "link_path_code": "vfox link erlang@26.2.3 /opt/erlang/otp26",
   "macos_install": "USE_PREBUILT_OTP=true vfox install erlang@26.2.3",
   "ubuntu_install": "USE_PREBUILT_OTP=ubuntu-22.04 vfox install erlang@26.2.3",
   "macos_search": "USE_PREBUILT_OTP=true vfox search erlang",
