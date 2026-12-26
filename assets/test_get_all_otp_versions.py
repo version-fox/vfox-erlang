@@ -26,7 +26,7 @@ GENERATOR = Path(__file__).with_name("get_all_otp_versions.py").resolve()
 
 
 def release(tag, *assets):
-    return {"tag_name": tag, "assets": [{"name": name} for name in assets]}
+    return {"tag_name": tag, "assets": [{"name": name, "state": "uploaded"} for name in assets]}
 
 
 class VersionListsTest(unittest.TestCase):
@@ -44,6 +44,20 @@ class VersionListsTest(unittest.TestCase):
             [release("OTP-27.0", "otp-x86_64-apple-darwin.tar.gz")],
             [],
         ]
+        self.windows = Path("windows_versions.txt")
+        self.windows_pages = [
+            [
+                release("OTP-29.2.1", "otp_win64_29.2.1.exe", "otp_win32_29.2.1.exe.asc"),
+                release("OTP-28.5.0.8", "otp_win32_28.5.0.8.exe", "otp_win64_28.5.0.8.exe"),
+                release("OTP-25.1.2.1", "otp_win64_25.1.2.exe"),
+                release("OTP-20.3", "otp_src_20.3.tar.gz"),
+                release("17.0", "otp_win64_17.0.exe"),
+                dict(release("OTP-30.0", "otp_win64_30.0.exe"), draft=True),
+                {"tag_name": "OTP-26.0", "assets": [{"name": "otp_win64_26.0.exe", "state": "starter"}]},
+            ],
+            [release("OTP-21.0-rc1", "otp_win32_21.0-rc1.exe")],
+            [],
+        ]
 
     def get(self, url, **kwargs):
         parsed = urlparse(url)
@@ -52,8 +66,11 @@ class VersionListsTest(unittest.TestCase):
         page = int(parse_qs(parsed.query)["page"][0])
         if parsed.path == "/repos/erlang/otp/tags":
             return Mock(status_code=200, **{"json.return_value": []})
-        self.assertEqual(parsed.path, "/repos/erlef/otp_builds/releases")
-        data = self.macos_pages[page - 1]
+        pages = {
+            "/repos/erlef/otp_builds/releases": self.macos_pages,
+            "/repos/erlang/otp/releases": self.windows_pages,
+        }
+        data = pages[parsed.path][page - 1]
         if isinstance(data, int):
             return Mock(status_code=data)
         return Mock(status_code=200, **{"json.return_value": data})
@@ -77,3 +94,24 @@ class VersionListsTest(unittest.TestCase):
         with self.assertRaisesRegex(RuntimeError, r"Expected a release list.*page=2"):
             self.generate()
         self.assertEqual(self.macos.read_bytes(), self.previous)
+
+    def test_windows_versions_require_exact_installer_names_under_the_matching_tag(self):
+        self.generate()
+        self.assertEqual(
+            self.windows.read_text().splitlines(),
+            ["29.2.1 win64", "28.5.0.8 win32 win64", "21.0-rc1 win32"],
+        )
+
+    def test_failed_second_page_keeps_the_previous_windows_file(self):
+        previous = b"27.3 win32 win64\n"
+        self.windows.write_bytes(previous)
+        self.windows_pages[1] = 503
+        with self.assertRaisesRegex(RuntimeError, r"erlang/otp/releases.*page=2.*HTTP 503"):
+            self.generate()
+        self.assertEqual(self.windows.read_bytes(), previous)
+
+    def test_upstream_without_installers_does_not_publish_an_empty_list(self):
+        self.windows_pages = [[release("OTP-20.3", "otp_src_20.3.tar.gz")], []]
+        with self.assertRaisesRegex(RuntimeError, "No Windows installers"):
+            self.generate()
+        self.assertFalse(self.windows.exists())

@@ -99,6 +99,23 @@ def get_macos_prebuilt_versions():
     return versions
 
 
+def get_windows_versions():
+    """List each OTP release with the Windows installers published under its own tag."""
+    versions = set()
+    for release in github_releases("erlang/otp"):
+        tag = release["tag_name"]
+        if release.get("draft") or not tag.startswith("OTP-"):
+            continue
+        version = tag.removeprefix("OTP-")
+        assets = {asset["name"] for asset in release["assets"] if asset["state"] == "uploaded"}
+        builds = [arch for arch in ("win32", "win64") if f"otp_{arch}_{version}.exe" in assets]
+        if builds:
+            versions.add(" ".join([version, *builds]))
+    if not versions:
+        raise RuntimeError("No Windows installers found in erlang/otp releases")
+    return versions
+
+
 def get_all_version():
     version_set = set()
     with open("erlang_otp_versions_from_gtihub_api.json", "r", encoding="utf-8") as file:
@@ -131,3 +148,5 @@ if __name__ == "__main__":
         print(f"Found {len(macos_versions)} macOS prebuilt versions, saved to macos_prebuilt_versions.txt")
     else:
         print("No macOS prebuilt versions found.")
+
+    write_version_list("windows_versions.txt", get_windows_versions())
