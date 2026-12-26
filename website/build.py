@@ -45,18 +45,21 @@ def build_tour(tour, messages, track):
         raise ValueError("The first chapter must start at zero")
     for step, following in zip(steps, steps[1:] + [{"at": tour["duration"]}], strict=True):
         start, end = step["at"], following["at"]
-        if not start < end:
+        if type(start) is not int or type(end) is not int or not start < end:
             raise ValueError("Chapter times must increase and fit the video")
         caption = messages.pop("tour_" + step["id"])
-        if not caption.strip() or "\n" in caption:
+        if not caption.strip() or len(caption.splitlines()) != 1 or "\r" in caption or "\n" in caption:
             raise ValueError("Each chapter needs a single non-empty caption")
         label = timestamp(start)
         cues.append(f"00:{label}.000 --> 00:{timestamp(end)}.000\n{html.escape(caption, quote=False)}\n")
         command = "\n".join(step["commands"])
         code = f"<pre><code>{html.escape(command)}</code></pre>" if command else ""
+        output = "\n".join(step.get("output", []))
+        result = f"<samp>{html.escape(output)}</samp>" if output else ""
+        title = html.escape(step.get("title", step["id"]))
         rows.append(
-            f'<li><time datetime="PT{start}S" data-seconds="{start}">{label}</time>'
-            f"<div>{html.escape(caption)}{code}</div></li>"
+            f'<li data-title="{title}"><time datetime="PT{start}S" data-seconds="{start}">{label}</time>'
+            f"<div><span>{html.escape(caption)}</span>{code}{result}</div></li>"
         )
     track.write_text("\n".join(cues), encoding="utf-8")
     return "\n".join(rows)

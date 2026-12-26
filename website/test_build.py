@@ -101,3 +101,23 @@ class TourTests(unittest.TestCase):
         tour = {"steps": [{"at": 0, "id": "intro", "commands": []}], "duration": 4}
         with self.assertRaisesRegex(ValueError, "non-empty caption"):
             build.build_tour(tour, {"tour_intro": "  "}, self.site / "test.vtt")
+
+    def test_transcript_distinguishes_commands_from_output(self):
+        tour = {
+            "duration": 6,
+            "steps": [
+                {"id": "run", "at": 0, "commands": ["one < two", "a && b"], "output": ["<one>", "two"]},
+            ],
+        }
+        track = self.site / "run.vtt"
+        rows = build.build_tour(tour, {"tour_run": "Read <one> & two"}, track)
+        self.assertIn("<code>one &lt; two\na &amp;&amp; b</code>", rows)
+        self.assertIn("<samp>&lt;one&gt;\ntwo</samp>", rows)
+        self.assertIn("Read &lt;one&gt; &amp; two", track.read_text(encoding="utf-8"))
+        self.assertNotIn("<one>", rows)
+
+    def test_chapter_times_are_whole_seconds(self):
+        for start in (False, 0.0, 1.5):
+            with self.subTest(start=start), self.assertRaisesRegex(ValueError, "Chapter times"):
+                steps = [{"at": 0, "id": "a", "commands": []}, {"at": start, "id": "b", "commands": []}]
+                build.build_tour({"steps": steps, "duration": 3}, {"tour_a": "A"}, self.site / "test.vtt")
