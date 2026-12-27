@@ -136,6 +136,20 @@ async function checkCopy() {
   expect(!notice.hidden && notice.textContent === share.dataset.done, "missing chapter confirmation");
   expect(status.textContent === share.dataset.done && !getSelection().toString(), "chapter confirmation overwritten");
   expire();
+  // Ignore an older completion even before the latest write finishes.
+  const early = start(first);
+  const pending = start(second);
+  early.resolve();
+  await Promise.resolve();
+  expect(first.textContent === labels.copy && second.textContent === labels.copy,
+    "older success changed a label while the latest write is pending");
+  expect(!status.textContent && notice.hidden && !timers.size,
+    "older success announced feedback while the latest write is pending");
+  pending.resolve();
+  await Promise.resolve();
+  current(second, labels.copied);
+  expire();
+
   const refused = start(share);
   refused.reject();
   await Promise.resolve();
