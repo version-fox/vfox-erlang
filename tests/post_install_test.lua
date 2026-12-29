@@ -76,9 +76,19 @@ check(
 )
 check(string.find(recorded.commands[1], "-Wait", 1, true) == nil, "no PowerShell-only flags")
 
+-- With --as, only the destination uses the copy name. The downloaded file keeps the release name.
+run_post_install("windows", "amd64", {}, {
+    sdkInfo = { erlang = { path = [[C:\sdk\v-myotp\erlang-myotp]], version = "myotp", note = "28.0" } },
+})
+check(
+    recorded.commands[1]
+        == [["C:\sdk\v-myotp\erlang-myotp\otp_win64_28.0.exe" /S /D=C:\sdk\v-myotp\erlang-myotp\release]],
+    "windows copy installer command: " .. recorded.commands[1]
+)
+
 -- Windows arm64 runs the 32-bit installer, the one PreInstall downloaded.
 run_post_install("windows", "arm64", {}, {
-    sdkInfo = { erlang = { path = "C:\\Users\\Jane Doe\\.vfox\\erlang", version = "29.1.2" } },
+    sdkInfo = { erlang = { path = "C:\\Users\\Jane Doe\\.vfox\\erlang", version = "29.1.2", note = "" } },
 })
 check(
     recorded.commands[1]

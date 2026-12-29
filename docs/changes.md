@@ -18,6 +18,7 @@ What changed in each release, as a user notices it. For published versions, the 
 - Multi-format `DOC_TARGETS` values reach both documentation steps intact. (#75)
 - The troubleshooting guides now work after vfox removes a failed installation. (#76)
 - A failed GitHub API page stops a version list refresh before it can replace the macOS list with a partial one. (#77)
+- On Windows, `vfox install erlang@28.0 --as myotp` runs the installer for 28.0 in the `myotp` directory. (#95)
 
 ## 1.2.9 (2026-12-24)
 

@@ -227,6 +227,8 @@ function PLUGIN:PreInstall(ctx)
 
     return {
         version = installed_version,
+        -- Under --as, PostInstall gets the copy name as version. The Windows installer keeps the bare release.
+        note = erlangUtils.is_windows() and installed_version or nil,
         url = download_url,
         sha256 = sha256,
     }

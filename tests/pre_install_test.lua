@@ -261,6 +261,7 @@ check(
     "windows OTP- name is not prefixed twice: " .. result.url
 )
 check(result.version == "29.1.2", "windows OTP- name is installed as the bare version")
+check(result.note == "29.1.2", "PostInstall needs the bare release even when --as replaces the version")
 
 -- macOS prebuilt binaries from erlef/otp_builds.
 result = pre_install({ USE_PREBUILT_OTP = "true" }, "26.2.3", "darwin", "arm64")
