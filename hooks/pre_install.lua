@@ -25,9 +25,16 @@ local function source_archive(version)
     local tag = version:match("^OTP%-") and version or "OTP-" .. bare
     local major = tonumber(bare:match("^(%d+)") or "")
     if major and major <= 24 then
-        local dist = github .. "releases/download/" .. tag .. "/otp_src_" .. bare .. ".tar.gz"
+        local release_url = github .. "releases/download/" .. tag .. "/"
+        local filename = "otp_src_" .. bare .. ".tar.gz"
+        local dist = release_url .. filename
         if erlangUtils.url_exists(dist) then
-            return dist
+            local sha256, refusal = erlangUtils.source_sha256(release_url, filename)
+            if refusal then
+                print(refusal)
+                return nil
+            end
+            return dist, sha256
         end
         -- Avoid another network request on a host that can generate configure.
         if os.execute("command -v autoconf >/dev/null 2>&1") ~= 0 then
@@ -90,7 +97,7 @@ function PLUGIN:PreInstall(ctx)
     local download_url
     -- The name the install is recorded under. Linux prebuilt installs use the bare version (below).
     local installed_version = erlang_version
-    -- The SHA-256 that builds.txt publishes for a Linux prebuilt build. nil: vfox skips the check and warns.
+    -- Source distributions and Linux prebuilts may publish a SHA-256. With nil, vfox warns and skips the check.
     local sha256 = nil
     if RUNTIME.osType == "windows" then
         -- The installers are published under the OTP-<version> tag and named by the bare version, so OTP-29.1.2
@@ -217,7 +224,7 @@ function PLUGIN:PreInstall(ctx)
                 return nil
             end
         end
-        download_url = source_archive(erlang_version)
+        download_url, sha256 = source_archive(erlang_version)
         if download_url == nil then
             return nil
         end

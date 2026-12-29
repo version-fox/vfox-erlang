@@ -282,13 +282,43 @@ function erlang_utils.sort_version_names(names)
     end)
 end
 
---- The SHA-256 that builds.txt publishes for a build, in lowercase, which is how vfox compares it. A column that is
---- not 64 hexadecimal digits is not a checksum, so the result is nil and vfox skips the check for that build.
+--- vfox compares SHA-256 values as lowercase hexadecimal strings.
 local function checksum_of(value)
     if value ~= nil and #value == 64 and string.match(value, "^%x+$") then
         return string.lower(value)
     end
     return nil
+end
+
+--- Old releases may have no SHA256.txt. Only a 404 means verification can be skipped.
+function erlang_utils.source_sha256(release_url, filename)
+    local url = release_url .. "SHA256.txt"
+    local resp, err = http.get({ url = url })
+    if err ~= nil or resp == nil then
+        return nil, "Could not read " .. url .. ": " .. tostring(err)
+    end
+    if resp.status_code == 404 then
+        return nil
+    end
+    if resp.status_code ~= 200 then
+        return nil, "Could not read " .. url .. ": HTTP status " .. tostring(resp.status_code)
+    end
+
+    local checksum
+    for line in string.gmatch(resp.body, "[^\r\n]+") do
+        local value, name = line:match("^(%S+)%s+%*?(%S+)%s*$")
+        if name == filename then
+            if checksum then
+                return nil, "Duplicate entries for " .. filename .. " in " .. url
+            end
+            checksum = value
+        end
+    end
+    local digest = checksum_of(checksum)
+    if not digest then
+        return nil, "Missing or invalid SHA-256 for " .. filename .. " in " .. url
+    end
+    return digest
 end
 
 --- Returns the versions that `vfox search` lists, with the SHA-256 that builds.txt publishes for each build when there
