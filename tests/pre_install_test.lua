@@ -16,7 +16,16 @@ local test = require("vfox.test")
 
 -- test.load may run only once per file, so environment variables and the platform are
 -- swapped in around each call instead.
-local plugin = test.load({ os = "linux", arch = "amd64", env = {} })
+local checksums = {}
+local plugin = test.load({
+    os = "linux",
+    arch = "amd64",
+    env = {},
+    http = function(request)
+        assert(request.url == checksums.url, "unexpected request: " .. request.url)
+        return checksums.response, checksums.err
+    end,
+})
 local erlang_utils = require("erlang_utils")
 
 local storage = { path = "" }
@@ -38,6 +47,7 @@ erlang_utils.get_erlang_release_versions = function()
         { version = "29.0-rc3" },
         { version = "26.2.3" },
         { version = "25.3.2.12" },
+        { version = "24.3.4.17" },
         { version = "23.3.4" },
         { version = "20.3.8.26" },
     }
@@ -187,10 +197,39 @@ check(
 -- Older tags often omit configure. Prefer an upstream source distribution when present.
 check(#probe_state.urls == 0, "modern tags and branches need no source probes")
 local source_url = "https://github.com/erlang/otp/releases/download/OTP-23.3.4/otp_src_23.3.4.tar.gz"
+checksums.url = "https://github.com/erlang/otp/releases/download/OTP-23.3.4/SHA256.txt"
+local digest = "e19e6e0eebcee3b6165db33a8f7cea7d70c5b98ea41bd336a6fe26ddf775a2bb"
+checksums.response = {
+    status_code = 200,
+    body = string.rep("a", 64) .. "  otp_doc_html_23.3.4.tar.gz\r\n" .. digest:upper() .. "  otp_src_23.3.4.tar.gz\r\n",
+}
 result = pre_install({}, "OTP-23.3.4", "linux", "amd64")
 check(result.url == source_url and probe_state.urls[1] == source_url, "OTP- name selects the release archive")
+check(result.sha256 == digest, "verify the source archive, not another asset in SHA256.txt")
 result = pre_install({}, "23.3.4", "darwin", "arm64")
 check(result.url == source_url and result.version == "23.3.4", "macOS selects the same source distribution")
+check(result.sha256 == digest, "macOS verifies the same source distribution")
+
+-- Only an absent checksum file allows the distribution to install without verification.
+checksums.url = "https://github.com/erlang/otp/releases/download/OTP-20.3.8.26/SHA256.txt"
+checksums.response = { status_code = 404, body = "Not Found" }
+result = pre_install({}, "20.3.8.26", "linux", "amd64")
+check(result.url:find("/otp_src_20.3.8.26.tar.gz", 1, true) and not result.sha256, "missing SHA256.txt")
+
+checksums.url = "https://github.com/erlang/otp/releases/download/OTP-24.3.4.17/SHA256.txt"
+local entry = digest .. "  otp_src_24.3.4.17.tar.gz"
+for _, body in ipairs({ entry .. ".asc", entry:sub(2), entry .. "\n" .. entry }) do
+    checksums.response = { status_code = 200, body = body }
+    local refused, lines = pre_install_printed({}, "24.3.4.17", "linux", "amd64")
+    check(not refused and printed_has(lines, "SHA256.txt"), "missing, invalid or duplicate source checksum")
+end
+checksums.response = { status_code = 503, body = "" }
+local refused, lines = pre_install_printed({}, "24.3.4.17", "linux", "amd64")
+check(not refused and printed_has(lines, "503"), "server error must not disable verification")
+checksums.response, checksums.err = nil, "connection reset"
+refused, lines = pre_install_printed({}, "24.3.4.17", "linux", "amd64")
+check(not refused and printed_has(lines, "connection reset"), "network error must not disable verification")
+checksums.url = nil
 
 local original_execute = os.execute
 os.execute = function(command)

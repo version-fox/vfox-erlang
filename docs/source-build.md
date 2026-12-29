@@ -11,6 +11,8 @@ On Linux and macOS, `vfox install` builds Erlang/OTP from source unless `USE_PRE
 3. Runs `make` and `make install`.
 4. Runs `make docs` and `make install-docs` with `DOC_TARGETS`, which defaults to `chunks`.
 
+Before unpacking `otp_src_<version>.tar.gz`, vfox checks it against `SHA256.txt` from the same release. If the file is absent (HTTP 404), vfox warns and continues. Any other lookup failure, a missing, invalid or duplicate entry for the archive, or a checksum mismatch stops the install. The release checksum does not apply to tag or branch archives.
+
 `<sdk>` is the directory that vfox manages for the version. With `storage.sdkPath` configured, it is `<storage.sdkPath>/erlang/v-<version>/erlang-<version>`; otherwise it is `<VFOX_HOME>/cache/erlang/v-<version>/erlang-<version>`. `VFOX_HOME` is the vfox home directory. When it is unset, the home is `~/.version-fox` if that directory exists, and `~/.vfox` otherwise. See the [vfox configuration guide](https://vfox.dev/guides/configuration.html). The build output goes to `<sdk>/release`, and the plugin adds `<sdk>/release/bin` to `PATH`.
 
 The install path, which is `<sdk>`, must not contain a space, a tab, a newline, an apostrophe (`'`), a double quote (`"`), a dollar sign (`$`) or a backtick. OTP's `configure` cannot take these characters: an apostrophe breaks its quoting, the others are expanded, and a space, a tab or a newline splits the path in a `cd` that `configure` runs without quotes. The plugin refuses the install before the download if the effective storage path can be determined. Otherwise it checks the actual path before running `configure`. Set `storage.sdkPath` to a path without these characters if configured; otherwise set `VFOX_HOME`. See [troubleshooting.md](troubleshooting.md).

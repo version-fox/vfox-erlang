@@ -9,6 +9,7 @@ What changed in each release, as a user notices it. For published versions, the 
 ### Fixed
 
 - Older source releases use a prepared archive when available. Tag snapshots missing `configure` run `./otp_build autoconf` first. (#68)
+- For OTP 24 and earlier, vfox verifies the release source archive against `SHA256.txt` when the release provides it. (#96)
 - Linux prebuilt installations pass their final directory to OTP's installer, so the launchers work on OTP 24 and earlier. (#69)
 - Windows searches list the releases with an installer for the selected architecture. (#70)
 - `vfox use` can resolve an installed prefix. On vfox 1.1.1, `exec` also resolves prefixes and can install a missing version. (#71)
