@@ -24,7 +24,7 @@ PreInstall 拒绝安装（例如版本名不在版本列表中，或源码构建
 ```
 .github/         CI 工作流和 Dependabot 设置，见其他工作流
 hooks/           vfox 钩子，每个钩子一个文件
-lib/             共享的 Lua 辅助代码：erlang_utils.lua 和 detect_erlang.lua
+lib/             共享的 Lua 辅助代码和随插件发布的 Windows、macOS 校验值
 tests/           离线 Lua 测试（tests/*_test.lua）和 Go 端到端套件（tests/e2e）
 assets/          版本列表、hello.erl、get_all_otp_versions.py、图标和图片
 website/         中英双语文档网站及其构建脚本
@@ -68,11 +68,12 @@ go install github.com/apache/skywalking-eyes/cmd/license-eye@latest
 
 ## 在 vfox 中试用改动
 
-`vfox plugin test .` 会针对工作区运行离线测试。要在 vfox 中把某个分支安装为插件，先把分支推送到 GitHub，再用它的压缩包地址添加，E2E 工作流也是这样做的。如果插件已经添加过，先移除：
+`vfox plugin test .` 会针对工作区运行离线测试。要测试当前提交，可以像 macOS 上的 vfox 工作流一样使用本地压缩包。如果插件已经添加过，先移除：
 
 ```shell
+git archive --format=zip --output=erlang.zip HEAD metadata.lua hooks lib
 vfox remove erlang
-vfox add --source https://github.com/version-fox/vfox-erlang/archive/refs/heads/<branch>.zip erlang
+vfox add --source "$PWD/erlang.zip" erlang
 ```
 
 ## 版本列表
@@ -84,6 +85,8 @@ vfox add --source https://github.com/version-fox/vfox-erlang/archive/refs/heads/
 - `assets/macos_prebuilt_versions.txt` 列出 erlef/otp_builds 发布的 macOS 预编译版本。
 
 生成器会先读取所有发布页，再替换相应的 Windows 或 macOS 列表。任一页读取失败都会使工作流停止，避免发布残缺的列表。
+
+生成器还会将 GitHub 提供的 Windows 安装器和 macOS 预编译包的 SHA-256 写入 `lib/otp_checksums.json`，只收录带版本号的文件。已有校验值发生变化时，工作流会停止更新，等待人工核对。`PreInstall` 从已安装的插件读取这个文件，因此用户更新插件后才能获得新增的校验值，在线列表无法覆盖已有值。
 
 Linux 预编译搜索直接读取 Bob 为当前架构和所选 Ubuntu 发行版提供的 `builds.txt`。生成器仍会为旧版插件保留 ubuntu-20.04 的 `assets/prebuilt_versions.txt`。
 

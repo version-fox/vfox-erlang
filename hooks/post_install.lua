@@ -34,6 +34,9 @@ function PLUGIN:PostInstall(ctx)
         -- The OTP installer is an NSIS program: /S installs silently, and /D= must be the last
         -- argument and is not quoted. The installer path is quoted because the user profile
         -- may contain spaces. os.execute waits for the installer to finish.
+        if path:find('[%c"%%!^&|<>()]') then
+            error("The Windows install path contains a cmd.exe metacharacter. Choose a different SDK path.", 0)
+        end
         local install_cmd = '"' .. installer .. '" /S /D=' .. path .. "\\release"
         print("install cmd: " .. install_cmd)
         local status = os.execute(install_cmd)
@@ -77,12 +80,19 @@ function PLUGIN:PostInstall(ctx)
             error(path_refusal, 0)
         end
 
-        -- use ENV OTP_CONFIGURE_ARGS to control configure behavior, e.g. "--enable-jit"
+        -- Only plain, space-separated arguments are safe to pass through the shell and OTP's configure.
         local configure_args = os.getenv("OTP_CONFIGURE_ARGS") or ""
+        if configure_args:find("[^%w_+.,:/@=%% \t%-]") then
+            error("OTP_CONFIGURE_ARGS must contain plain options separated by spaces, without shell syntax.", 0)
+        end
         print("Erlang/OTP compile configure args: " .. configure_args)
 
-        -- use ENV DOC_TARGETS to choose the documentation chunks, default is chunks
-        local docs_target = erlangUtils.shell_quote(os.getenv("DOC_TARGETS") or "chunks")
+        -- Shell quoting alone cannot stop make from expanding a variable or function in DOC_TARGETS.
+        local targets = os.getenv("DOC_TARGETS") or "chunks"
+        if targets:find("[^%w_ \t%-]") or targets:find("^%-") or targets:find("%s%-") then
+            error("DOC_TARGETS must contain target names separated by spaces, for example html chunks.", 0)
+        end
+        local docs_target = erlangUtils.shell_quote(targets)
 
         print(
             "If you enable some Erlang/OTP features, maybe you can reference this guide: https://github.com/erlang/otp/blob/master/HOWTO/INSTALL.md#configuring-1"

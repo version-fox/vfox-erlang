@@ -23,6 +23,9 @@ on:
     # Runs at 12am UTC
     - cron: '0 0 * * *'
 
+permissions:
+  contents: read
+
 jobs:
   e2e_tests:
     strategy:
@@ -31,25 +34,24 @@ jobs:
         os: [macos-latest]
     runs-on: ${{ matrix.os }}
     steps:
-      - uses: actions/checkout@v7
-
-      - uses: actions/setup-go@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          go-version: '^1.24.2' # The Go version to download (if necessary) and use.
+          persist-credentials: false
 
-      - name: build vfox (MacOS)
-        run: |
-          git clone https://github.com/version-fox/vfox.git
-          cd vfox
-          go build -o vfox
-          chmod +x vfox
-          cp vfox /usr/local/bin
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version-file: tests/e2e/go.mod
+          cache: false
 
-      - name: add vfox-erlang plugin (Unix-like) 
+      - name: Install vfox 1.1.0
+        run: go install github.com/version-fox/vfox@v1.1.0
+
+      - name: add vfox-erlang plugin (Unix-like)
         run: |
           vfox -version
-          vfox add --source "https://github.com/version-fox/vfox-erlang/archive/${GITHUB_REF}.zip" erlang
-      
+          git archive --format=zip --output="$RUNNER_TEMP/erlang.zip" HEAD metadata.lua hooks lib
+          vfox add --source "$RUNNER_TEMP/erlang.zip" erlang
+
       - name: install Erlang/OTP by vfox-erlang plugin (Darwin prebuilt)
         run: |
           export USE_PREBUILT_OTP=true

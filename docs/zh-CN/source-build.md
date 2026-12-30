@@ -63,7 +63,7 @@ export MAKEFLAGS=-j8
 
 ### OTP_CONFIGURE_ARGS
 
-这个值会传给 `./configure`。可用的选项见 [OTP 安装指南](https://github.com/erlang/otp/blob/master/HOWTO/INSTALL.md#configuring-1)。
+用空格分隔传给 `./configure` 的选项。插件只接受普通参数，不接受 Shell 表达式。请在运行 vfox 之前用 Shell 展开变量或命令，并使用不含空格的路径。可用的选项见 [OTP 安装指南](https://github.com/erlang/otp/blob/master/HOWTO/INSTALL.md#configuring-1)。
 
 ```shell
 export OTP_CONFIGURE_ARGS="--enable-jit --enable-kernel-poll"
@@ -93,7 +93,7 @@ vfox exec erlang@23.3.4 -- erl -noshell -eval '{ok, _} = application:ensure_all_
 
 ### DOC_TARGETS
 
-可以把多个目标放在一对引号里。例如，`export DOC_TARGETS="html chunks"` 会把这两个目标一起传给 `make docs` 和 `make install-docs`。请先确认所选 OTP 版本支持这些文档格式并安装相应依赖。
+可以把多个目标放在一对引号里。例如，`export DOC_TARGETS="html chunks"` 会把这两个目标一起传给 `make docs` 和 `make install-docs`。这里只能填写目标名，插件会拒绝 `make` 选项和表达式。请先确认所选 OTP 版本支持这些文档格式并安装相应依赖。
 
 默认值 `chunks` 会构建 EEP-48 文档块。有了它们，Erlang Shell 中的 `h(lists).` 和 `shell_docs` 才能显示文档，编辑器的语言服务器也能显示文档提示。设为其他值会改变 `make docs` 构建的内容，`h(lists).` 可能因此不可用。安装后请按下面的方法检查。
 

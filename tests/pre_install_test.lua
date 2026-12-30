@@ -260,6 +260,7 @@ check(
 )
 check(#probe_state.urls == 0, "windows amd64 is not asked for an installer")
 check(result.version == "25.3.2.12", "windows keeps the requested version")
+check(result.sha256 == nil, "an older Windows installer without a published digest is still available")
 
 -- Windows arm64 takes the 32-bit installer when the release publishes it, and asks for it first.
 probe_state.urls = {}
@@ -301,6 +302,10 @@ check(
 )
 check(result.version == "29.1.2", "windows OTP- name is installed as the bare version")
 check(result.note == "29.1.2", "PostInstall needs the bare release even when --as replaces the version")
+check(
+    result.sha256 == "38297ee6fa8cafbc016cb187ebda30f7bdae85618415d9dbbbe413e9b9e27a4e",
+    "verify the exact win64 installer against its GitHub release digest"
+)
 
 -- macOS prebuilt binaries from erlef/otp_builds.
 result = pre_install({ USE_PREBUILT_OTP = "true" }, "26.2.3", "darwin", "arm64")
@@ -308,6 +313,19 @@ check(
     result.url == "https://github.com/erlef/otp_builds/releases/download/OTP-26.2.3/OTP-26.2.3-macos-arm64.tar.gz",
     "macOS arm64 prebuilt: " .. result.url
 )
+check(result.sha256 == nil, "a macOS release predating asset digests still installs")
+for _, arch in ipairs({ "arm64", "aarch64", "amd64", "x86_64" }) do
+    local arm = arch == "arm64" or arch == "aarch64"
+    local filename = arm and "OTP-29.1.2-macos-arm64.tar.gz" or "OTP-29.1.2-macos-amd64.tar.gz"
+    local expected = arm and "579af3bb043e0692503f7f24c6e65b620bdf1802a13567a7247d1d18f1ec5470"
+        or "bac2e78f48c30ecfdbe2b2ea219856f0225530f978b344ef8bbd6a8f7e5f58c0"
+    result = pre_install({ USE_PREBUILT_OTP = "true" }, "OTP-29.1.2", "darwin", arch)
+    check(
+        result.url == "https://github.com/erlef/otp_builds/releases/download/OTP-29.1.2/" .. filename
+            and result.sha256 == expected,
+        "macOS " .. arch .. " must verify its own archive"
+    )
+end
 -- An architecture without a macOS prebuilt binary is refused, with a message that lists the supported ones.
 local mac_arch, mac_arch_printed = pre_install_printed({ USE_PREBUILT_OTP = "true" }, "26.2.3", "darwin", "riscv64")
 check(
@@ -388,6 +406,13 @@ check(
     offline.url == "https://github.com/erlang/otp/archive/refs/tags/OTP-28.tar.gz",
     "without the list: " .. offline.url
 )
+-- Even when the list is unavailable, the release must be a single URL and file name component.
+local before_invalid = list_state.reads
+for _, name in ipairs({ "28/sub", [[28\sub]], "OTP-28?file", "28%20", "..", "28\n" }) do
+    local refused, lines = pre_install_printed({}, name, "windows", "amd64")
+    check(refused == nil and printed_has(lines, "Invalid Erlang/OTP version"), "invalid release: " .. name)
+end
+check(list_state.reads == before_invalid, "invalid names are rejected before the network request")
 list_state.failure = nil
 
 -- An unsupported USE_PREBUILT_OTP is reported as the value, once, even when the version list cannot be read. The

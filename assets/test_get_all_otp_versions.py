@@ -12,6 +12,7 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 
+import json
 import os
 import runpy
 import tempfile
@@ -35,7 +36,12 @@ class VersionListsTest(unittest.TestCase):
         directory = tempfile.TemporaryDirectory()
         self.addCleanup(directory.cleanup)
         self.addCleanup(os.chdir, Path.cwd())
-        os.chdir(directory.name)
+        root = Path(directory.name)
+        (root / "assets").mkdir()
+        (root / "lib").mkdir()
+        os.chdir(root / "assets")
+        self.checksums = root / "lib/otp_checksums.json"
+        self.checksums.write_text("{}")
         self.macos = Path("macos_prebuilt_versions.txt")
         self.previous = b"28.0\n24.3\n"
         self.macos.write_bytes(self.previous)
@@ -101,6 +107,25 @@ class VersionListsTest(unittest.TestCase):
             self.windows.read_text().splitlines(),
             ["29.2.1 win64", "28.5.0.8 win32 win64", "21.0-rc1 win32"],
         )
+
+    def test_only_matching_release_assets_can_add_pins_and_never_replace_one(self):
+        self.macos_pages[0].append(release("master-latest", "master-latest-macos-amd64.tar.gz"))
+        for pages in (self.macos_pages, self.windows_pages):
+            for item in pages[0]:
+                for asset in item["assets"]:
+                    asset["digest"] = "sha256:" + "AB" * 32
+        self.windows_pages[0][1]["assets"][0]["digest"] = None
+        self.generate()
+        expected = {
+            "OTP-29.0-macos-arm64.tar.gz": "ab" * 32,
+            "otp_win64_28.5.0.8.exe": "ab" * 32,
+            "otp_win64_29.2.1.exe": "ab" * 32,
+        }
+        self.assertEqual(json.loads(self.checksums.read_text()), expected)
+        self.windows_pages[0][0]["assets"][0]["digest"] = "sha256:" + "cd" * 32
+        with self.assertRaisesRegex(RuntimeError, "otp_win64_29.2.1.exe"):
+            self.generate()
+        self.assertEqual(json.loads(self.checksums.read_text()), expected)
 
     def test_failed_second_page_keeps_the_previous_windows_file(self):
         previous = b"27.3 win32 win64\n"

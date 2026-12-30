@@ -14,7 +14,7 @@
 
 version: 2
 updates:
-  # Workflows pin third-party actions by tag; this keeps them current with weekly pull requests.
+  # Refresh commit pins through weekly pull requests.
   - package-ecosystem: github-actions
     directory: /
     schedule:
@@ -23,3 +23,5 @@ updates:
       actions:
         patterns:
           - "*"
+    cooldown:
+      default-days: 7

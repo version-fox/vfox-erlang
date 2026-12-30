@@ -20,6 +20,9 @@ on:
   pull_request:
   workflow_dispatch:
 
+permissions:
+  contents: read
+
 jobs:
   e2e_tests:
     strategy:
@@ -28,7 +31,9 @@ jobs:
         os: [ubuntu-24.04]
     runs-on: ${{ matrix.os }}
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
       - name: prepare Erlang/OTP deps (Linux)
         run: |
           sudo apt update
@@ -39,28 +44,25 @@ jobs:
             unixodbc-dev xsltproc fop libxml2-utils libncurses-dev \
             openjdk-11-jdk
 
+      - uses: jdx/mise-action@52c224d3fd1306f28093070a2459b5ad26d3fcf7 # v5.8.0
+        with:
+          install: false
+          cache: false
       - name: install mise and Erlang/OTP via vfox-erlang plugin (Linux)
         run: |
-          # Install mise
-          curl https://mise.run | sh
-          
-          # Add mise to PATH for this session
-          export PATH="$HOME/.local/bin:$PATH"
-          
-          # Configure mise and install Erlang (try standard approach first)
           export MAKEFLAGS=-j4
           # Try the standard mise approach for vfox plugins
-          "$HOME/.local/bin/mise" use -g vfox:version-fox/vfox-erlang@26.2.3
-          
+          mise use -g vfox:version-fox/vfox-erlang@26.2.3
+
           # Test the installation
-          "$HOME/.local/bin/mise" exec -- erl -version
+          mise exec -- erl -version
           echo "===============PATH==============="
           echo "$PATH"
           echo "===============PATH==============="
           cd assets
-          "$HOME/.local/bin/mise" exec -- erlc hello.erl
-          "$HOME/.local/bin/mise" exec -- erl -noshell -s hello hello_world -s init stop
-          docs=$("$HOME/.local/bin/mise" exec -- erl -eval \
+          mise exec -- erlc hello.erl
+          mise exec -- erl -noshell -s hello hello_world -s init stop
+          docs=$(mise exec -- erl -eval \
             'erlang:display(shell_docs:get_doc(lists)), halt().' \
             -noshell | grep "functions for list processing")
           if [ -n "$docs" ]; then

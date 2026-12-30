@@ -96,9 +96,16 @@ check(
     "windows arm64 installer command: " .. recorded.commands[1]
 )
 
+for _, path in ipairs({ [[C:\sdk&tools]], [[C:\%CACHE%]], [[C:\sdk^dir]], [[C:\sdk!dir]] }) do
+    local ok, err = pcall(run_post_install, "windows", "amd64", {}, {
+        sdkInfo = { erlang = { path = path, version = "28.0" } },
+    })
+    check(not ok and tostring(err):find("install path") and #recorded.commands == 0, "unsafe NSIS path: " .. path)
+end
+
 -- Linux source build: paths are quoted, OTP_CONFIGURE_ARGS is passed to configure, and the
 -- docs chunks are built and installed.
-run_post_install("linux", "amd64", { OTP_CONFIGURE_ARGS = "--enable-jit" }, {
+run_post_install("linux", "amd64", { OTP_CONFIGURE_ARGS = "--enable-jit --with-ssl=/opt/openssl@3" }, {
     sdkInfo = { erlang = { path = "/home/jane/.vfox/erlang/v-26.2.3", version = "26.2.3" } },
 })
 check(#recorded.commands == 1, "one build command")
@@ -106,7 +113,7 @@ local build = recorded.commands[1]
 check(
     string.find(
         build,
-        "cd '/home/jane/.vfox/erlang/v-26.2.3' && ./configure --prefix='/home/jane/.vfox/erlang/v-26.2.3/release' --enable-jit",
+        "cd '/home/jane/.vfox/erlang/v-26.2.3' && ./configure --prefix='/home/jane/.vfox/erlang/v-26.2.3/release' --enable-jit --with-ssl=/opt/openssl@3",
         1,
         true
     ) ~= nil,
@@ -120,6 +127,10 @@ check(string.find(build, "sleep", 1, true) == nil, "no sleep before the build")
 -- bootstrap must stop the install before running any configure or make command.
 local legacy = { sdkInfo = { erlang = { path = "/opt/sdk/erlang-17.0", version = "17.0" } } }
 source.configure = false
+for name, value in pairs({ OTP_CONFIGURE_ARGS = "--enable-jit;", DOC_TARGETS = "$(FORMAT)" }) do
+    local ok, err = pcall(run_post_install, "linux", "amd64", { [name] = value }, legacy)
+    check(not ok and tostring(err):find(name) and #recorded.commands == 0, "refuse " .. name .. " before bootstrap")
+end
 run_post_install("linux", "amd64", {}, legacy)
 check(
     #recorded.commands == 2

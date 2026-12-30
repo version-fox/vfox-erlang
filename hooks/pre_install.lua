@@ -61,6 +61,10 @@ function PLUGIN:PreInstall(ctx)
         print("You must provide a version number for Erlang/OTP, eg: vfox install erlang@26.2.3")
         return nil
     end
+    if not erlangUtils.is_version_name(erlang_version) then
+        print("Invalid Erlang/OTP version. Use a release or branch name, for example 26.2.3 or maint-27.")
+        return nil
+    end
     print("You will install the Erlang/OTP version is: " .. erlang_version)
     local PRE_BUILT_OS_RELEASE = erlangUtils.get_config_from_env("USE_PREBUILT_OTP")
     -- A USE_PREBUILT_OTP value that names no supported Ubuntu release is refused before any list is read.
@@ -97,8 +101,8 @@ function PLUGIN:PreInstall(ctx)
     local download_url
     -- The name the install is recorded under. Linux prebuilt installs use the bare version (below).
     local installed_version = erlang_version
-    -- Source distributions and Linux prebuilts may publish a SHA-256. With nil, vfox warns and skips the check.
-    local sha256 = nil
+    -- Binary release pins come from the plugin. Other builds use the upstream checksum when available.
+    local binary, sha256
     if RUNTIME.osType == "windows" then
         -- The installers are published under the OTP-<version> tag and named by the bare version, so OTP-29.1.2
         -- and 29.1.2 are the same release. Branches are not published on Windows.
@@ -109,6 +113,7 @@ function PLUGIN:PreInstall(ctx)
         end
         local installer = erlangUtils.windows_installer_name(release, RUNTIME.archType)
         download_url = "https://github.com/erlang/otp/releases/download/" .. win_tag .. "/" .. installer
+        binary = installer
         installed_version = release
 
         -- Erlang/OTP publishes no arm64 installer. arm64 takes the 32-bit one when the release publishes it, so the
@@ -144,12 +149,12 @@ function PLUGIN:PreInstall(ctx)
         installed_version = erlangUtils.bare_release_name(erlang_version)
         sha256 = erlangUtils.published_sha256(versions, erlang_version)
     elseif RUNTIME.osType == "darwin" and PRE_BUILT_OS_RELEASE then
-        -- Use @erlef/otp_builds for MacOS prebuilt binaries
+        -- Use versioned asset names for both spellings of each architecture, so the pins are unambiguous.
         local arch_mapping = {
             amd64 = "amd64",
-            x86_64 = "x86_64",
+            x86_64 = "amd64",
             arm64 = "arm64",
-            aarch64 = "aarch64",
+            aarch64 = "arm64",
         }
 
         local mapped_arch = arch_mapping[RUNTIME.archType]
@@ -162,57 +167,14 @@ function PLUGIN:PreInstall(ctx)
             return nil
         end
 
-        -- Prepare tag name and file prefix for download URL
-        -- Special versions like master-latest, maint-latest etc. don't need OTP- prefix
-        -- Regular versions like 28.0.1 need OTP- prefix for GitHub tag but not for filename
-        local tag_name = erlang_version
-        local file_prefix = erlang_version
-
-        if not (string.match(erlang_version, "latest$") or string.match(erlang_version, "^maint%-")) then
-            -- Regular version like "28.0.1" -> tag should be "OTP-28.0.1"
-            tag_name = "OTP-" .. erlang_version
-            file_prefix = "OTP-" .. erlang_version
-        end
-
-        -- Use different URL patterns based on architecture
-        if mapped_arch == "aarch64" then
-            -- https://github.com/erlef/otp_builds/releases/download/maint-25-latest/otp-aarch64-apple-darwin.tar.gz
-            download_url = "https://github.com/erlef/otp_builds/releases/download/"
-                .. tag_name
-                .. "/otp-aarch64-apple-darwin.tar.gz"
-        elseif mapped_arch == "arm64" then
-            if string.match(erlang_version, "latest$") or string.match(erlang_version, "^maint%-") then
-                -- For latest versions: use aarch64 naming for arm64
-                download_url = "https://github.com/erlef/otp_builds/releases/download/"
-                    .. tag_name
-                    .. "/otp-aarch64-apple-darwin.tar.gz"
-            else
-                -- For regular versions: https://github.com/erlef/otp_builds/releases/download/OTP-28.0.1/OTP-28.0.1-macos-arm64.tar.gz
-                download_url = "https://github.com/erlef/otp_builds/releases/download/"
-                    .. tag_name
-                    .. "/"
-                    .. file_prefix
-                    .. "-macos-arm64.tar.gz"
-            end
-        elseif mapped_arch == "amd64" then
-            if string.match(erlang_version, "latest$") or string.match(erlang_version, "^maint%-") then
-                -- For latest versions: use x86_64 naming for amd64
-                download_url = "https://github.com/erlef/otp_builds/releases/download/"
-                    .. tag_name
-                    .. "/otp-x86_64-apple-darwin.tar.gz"
-            else
-                -- For regular versions: https://github.com/erlef/otp_builds/releases/download/OTP-28.0.1/OTP-28.0.1-macos-amd64.tar.gz
-                download_url = "https://github.com/erlef/otp_builds/releases/download/"
-                    .. tag_name
-                    .. "/"
-                    .. file_prefix
-                    .. "-macos-amd64.tar.gz"
-            end
-        elseif mapped_arch == "x86_64" then
-            -- For x86_64, always use the same naming pattern as aarch64
-            download_url = "https://github.com/erlef/otp_builds/releases/download/"
-                .. tag_name
-                .. "/otp-x86_64-apple-darwin.tar.gz"
+        local base = "https://github.com/erlef/otp_builds/releases/download/"
+        if macos_prebuilt_branch or erlangUtils.is_branch_name(erlang_version) then
+            local arch = mapped_arch == "arm64" and "aarch64" or "x86_64"
+            download_url = base .. erlang_version .. "/otp-" .. arch .. "-apple-darwin.tar.gz"
+        else
+            local tag = "OTP-" .. erlangUtils.bare_release_name(erlang_version)
+            binary = tag .. "-macos-" .. mapped_arch .. ".tar.gz"
+            download_url = base .. tag .. "/" .. binary
         end
     else
         -- A source build runs configure in its install path, so a path that configure cannot take is refused here,
@@ -230,6 +192,14 @@ function PLUGIN:PreInstall(ctx)
         end
     end
 
+    if binary then
+        local refusal
+        sha256, refusal = erlangUtils.binary_sha256(binary)
+        if refusal then
+            print(refusal)
+            return nil
+        end
+    end
     print("Download Erlang/OTP from " .. download_url)
 
     return {

@@ -132,8 +132,16 @@ local function windows_build(arch)
     return arch == "amd64" and "win64" or "win32"
 end
 
+--- Releases and branches must fit in one URL segment and one file name, even without a version list.
+function erlang_utils.is_version_name(name)
+    return type(name) == "string" and name:match("^%w[%w._+%-]*$") ~= nil
+end
+
 --- Returns the file name of the official Windows installer of a release, given its bare version.
 function erlang_utils.windows_installer_name(version, arch)
+    if not erlang_utils.is_version_name(version) then
+        error("Invalid Erlang/OTP version for the Windows installer", 0)
+    end
     return "otp_" .. windows_build(arch) .. "_" .. version .. ".exe"
 end
 
@@ -284,10 +292,29 @@ end
 
 --- vfox compares SHA-256 values as lowercase hexadecimal strings.
 local function checksum_of(value)
-    if value ~= nil and #value == 64 and string.match(value, "^%x+$") then
+    if type(value) == "string" and #value == 64 and string.match(value, "^%x+$") then
         return string.lower(value)
     end
     return nil
+end
+
+--- The plugin bundles GitHub asset digests separately from the live version lists.
+function erlang_utils.binary_sha256(filename)
+    local file = RUNTIME.pluginDirPath and io.open(RUNTIME.pluginDirPath .. "/lib/otp_checksums.json", "r")
+    if not file then
+        return nil, "Could not read the plugin's OTP checksums. Reinstall the Erlang plugin."
+    end
+    local body = file:read("*a")
+    file:close()
+    local ok, pins = pcall(require("json").decode, body)
+    if not ok or type(pins) ~= "table" or next(pins) == nil then
+        return nil, "Invalid OTP checksum file. Reinstall the Erlang plugin."
+    end
+    local digest = checksum_of(pins[filename])
+    if pins[filename] ~= nil and not digest then
+        return nil, "Invalid SHA-256 for " .. filename
+    end
+    return digest
 end
 
 --- Old releases may have no SHA256.txt. Only a 404 means verification can be skipped.
@@ -373,7 +400,9 @@ function erlang_utils.get_erlang_release_versions(for_install)
             table.insert(fields, field)
         end
         local name = fields[1]
-        if name and (installer == nil or erlang_utils.array_contains(fields, installer)) then
+        if
+            erlang_utils.is_version_name(name) and (installer == nil or erlang_utils.array_contains(fields, installer))
+        then
             if bob_names then
                 name = erlang_utils.bare_release_name(name)
                 checksums[name] = checksum_of(fields[4])

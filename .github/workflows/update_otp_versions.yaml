@@ -20,35 +20,70 @@ on:
   workflow_dispatch:
 
 permissions:
-  contents: write
+  contents: read
+
+env:
+  VERSION_FILES: |-
+    assets/erlang_otp_versions_from_gtihub_api.json
+    assets/versions.txt
+    assets/windows_versions.txt
+    assets/prebuilt_versions.txt
+    assets/macos_prebuilt_versions.txt
+    lib/otp_checksums.json
 
 jobs:
   build:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v7
-
-      - name: Set up Python 3.10
-        uses: actions/setup-python@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          python-version: "3.10"
+          persist-credentials: false
 
+      - name: Set up Python 3.13
+        uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.13"
+
+      - run: 'python -m pip install --only-binary=:all: requests'
       - name: Update version file
         env:
-          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-        run: |
-          cd assets
-          python -m pip install requests
-          python get_all_otp_versions.py
+          GITHUB_TOKEN: ${{ github.token }}
+        working-directory: assets
+        run: python get_all_otp_versions.py
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: versions
+          path: ${{ env.VERSION_FILES }}
+          if-no-files-found: error
 
+  publish:
+    needs: build
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: versions
+          path: ${{ runner.temp }}/versions
       - name: Push updated version file
+        env:
+          GH_TOKEN: ${{ github.token }}
         run: |
+          set -euo pipefail
+          while IFS= read -r file; do
+            # upload-artifact preserves paths relative to the shared root of assets/ and lib/.
+            src="$RUNNER_TEMP/versions/$file"
+            [[ -f "$src" && -s "$src" && ! -L "$src" ]]
+            install -m 0644 "$src" "$file"
+            git add -- "$file"
+          done <<< "$VERSION_FILES"
+          if git diff --cached --quiet; then exit 0; fi
           git config --local user.email "github-actions[bot]@users.noreply.github.com"
           git config --local user.name "github-actions[bot]"
-          if [[ -n $(git status -s) ]]; then
-            git add assets/
-            git commit -m "chore(versions.txt): update Erlang/OTP version file"
-            git push https://github-actions[bot]:${{ secrets.GITHUB_TOKEN }}@github.com/${{ github.repository }}.git
-          else
-            echo "never updated."
-          fi
+          git commit -m "chore(versions.txt): update Erlang/OTP version file"
+          git -c credential.helper='!gh auth git-credential' push origin HEAD:main

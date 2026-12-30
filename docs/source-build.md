@@ -63,7 +63,7 @@ export MAKEFLAGS=-j8
 
 ### OTP_CONFIGURE_ARGS
 
-The value is passed to `./configure`. For the available options, see the [OTP installation guide](https://github.com/erlang/otp/blob/master/HOWTO/INSTALL.md#configuring-1).
+Separate `./configure` options with spaces. The plugin accepts plain arguments, not shell expressions. Expand variables and commands in your shell before running vfox, and use paths without spaces. For the available options, see the [OTP installation guide](https://github.com/erlang/otp/blob/master/HOWTO/INSTALL.md#configuring-1).
 
 ```shell
 export OTP_CONFIGURE_ARGS="--enable-jit --enable-kernel-poll"
@@ -93,7 +93,7 @@ When building an older tag without wx, a `behaviour wx_object undefined` error i
 
 ### DOC_TARGETS
 
-To build more than one format, use a space-separated list such as `export DOC_TARGETS="html chunks"`. Both `make docs` and `make install-docs` receive the whole list. Check which formats and tools your OTP release supports.
+To build more than one format, use a space-separated list such as `export DOC_TARGETS="html chunks"`. Both `make docs` and `make install-docs` receive the whole list. Use target names only. The plugin rejects `make` options and expressions. Check which formats and tools your OTP release supports.
 
 The default `chunks` builds EEP-48 documentation chunks. They let `h(lists).` and `shell_docs` show documentation in the Erlang shell, and let editor language servers show documentation hints. Setting another value changes what `make docs` builds, and `h(lists).` may stop working. Check it after an install, as described below.
 

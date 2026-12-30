@@ -24,7 +24,7 @@ A refusal, such as a version name that the version list does not show, or a sour
 ```
 .github/         CI workflows and Dependabot settings, see Other workflows below
 hooks/           vfox hooks, one file per hook
-lib/             shared Lua helpers: erlang_utils.lua and detect_erlang.lua
+lib/             shared Lua helpers and bundled Windows and macOS checksums
 tests/           offline Lua tests (tests/*_test.lua) and the Go end-to-end suites (tests/e2e)
 assets/          version lists, hello.erl, get_all_otp_versions.py, logo and images
 website/         the bilingual documentation site and its build script
@@ -68,11 +68,12 @@ Then run `license-eye header check` to find files without a header, or `license-
 
 ## Trying a change in vfox
 
-`vfox plugin test .` runs the offline tests against the working tree. To install a branch as the plugin in vfox, push the branch and add its archive, the same way the E2E workflows do. Remove the plugin first if it is already added:
+`vfox plugin test .` runs the offline tests against the working tree. To test the current commit, use a local archive as the macOS vfox workflows do. Remove the plugin first if it is already added:
 
 ```shell
+git archive --format=zip --output=erlang.zip HEAD metadata.lua hooks lib
 vfox remove erlang
-vfox add --source https://github.com/version-fox/vfox-erlang/archive/refs/heads/<branch>.zip erlang
+vfox add --source "$PWD/erlang.zip" erlang
 ```
 
 ## Version lists
@@ -84,6 +85,8 @@ The weekly `update_otp_versions` workflow runs `assets/get_all_otp_versions.py` 
 - `assets/macos_prebuilt_versions.txt` lists macOS builds from erlef/otp_builds.
 
 The generator reads all release pages before replacing the corresponding Windows or macOS list. A failed page stops the workflow before it can publish a partial list.
+
+The generator also adds GitHub's SHA-256 digests for versioned Windows installers and macOS archives to `lib/otp_checksums.json`. A changed digest stops the update for review. `PreInstall` reads this file from the installed plugin, so new pins reach users when they update the plugin. The live lists cannot override a pin.
 
 Linux prebuilt searches read Bob's `builds.txt` for the selected architecture and Ubuntu release directly. The generator keeps `assets/prebuilt_versions.txt` for older plugins that read the ubuntu-20.04 list.
 

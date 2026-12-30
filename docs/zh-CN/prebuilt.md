@@ -70,6 +70,7 @@ USE_PREBUILT_OTP=true vfox install erlang@26.2.3
 - 在 macOS 上只需要设置这个变量，文档中统一使用 `true`。
 - 支持的架构为 `amd64`（Intel）、`x86_64`、`arm64`（Apple 芯片）和 `aarch64`。其他架构会在安装时报不支持该架构的错误。`uname -m` 可以查看你的 Mac 是哪种架构。
 - macOS 使用独立的版本列表，所以 `vfox search` 显示的名字与 Linux 不同。分支名以 `-latest` 结尾，见 [版本](versions.md)。
+- 解压发布包前，vfox 会核对插件内置的 GitHub SHA-256，校验不符时停止安装。对于分支构建和插件未收录校验值的版本（如 `26.2.3`），vfox 会警告并跳过此项校验。
 - 压缩包解压后，文件会被移入 `<sdk>/release`，与源码构建的位置相同。
 
 检查安装结果：

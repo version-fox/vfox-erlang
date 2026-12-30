@@ -70,6 +70,7 @@ USE_PREBUILT_OTP=true vfox install erlang@26.2.3
 - On macOS the variable only needs to be set. The documented value is `true`.
 - Supported architectures are `amd64` (Intel), `x86_64`, `arm64` (Apple silicon) and `aarch64`. Any other architecture stops the install with an unsupported architecture error. `uname -m` shows the architecture of your Mac.
 - macOS has its own version list, so `vfox search` shows different names from the Linux list. Branch names end in `-latest`, see [versions.md](versions.md).
+- Before unpacking a release, vfox checks the GitHub SHA-256 bundled for that archive. A mismatch stops the install. Branch builds and releases without a bundled digest, including `26.2.3`, install with a warning and no checksum check.
 - After the archive is unpacked, its files are moved into `<sdk>/release`, the same place a source build uses.
 
 Check the install:

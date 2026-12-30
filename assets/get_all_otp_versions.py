@@ -14,6 +14,8 @@
 
 import json
 import os
+import re
+from pathlib import Path
 
 import requests
 
@@ -88,18 +90,36 @@ def github_releases(repository):
     raise RuntimeError(f"Exceeded the 20-page limit for {api_url}")
 
 
-def get_macos_prebuilt_versions():
+def pin_assets(checksums, release, names):
+    """Record GitHub SHA-256 digests for the exact installers, never moving branch builds."""
+    if release.get("draft") or not re.fullmatch(r"OTP-[0-9]+(?:\.[0-9]+)+(?:-rc[0-9]+)?", release["tag_name"]):
+        return
+    for asset in release["assets"]:
+        name = asset["name"]
+        if name not in names or asset["state"] != "uploaded" or asset.get("digest") is None:
+            continue
+        match = re.fullmatch(r"sha256:([0-9a-fA-F]{64})", asset["digest"])
+        if not match:
+            raise RuntimeError(f"Invalid GitHub digest for {name}")
+        digest = match[1].lower()
+        if checksums.setdefault(name, digest) != digest:
+            raise RuntimeError(f"SHA-256 changed for {name}; check the release before updating its pin")
+
+
+def get_macos_prebuilt_versions(checksums):
     """Fetch all available macOS prebuilt versions from erlef/otp_builds."""
     patterns = ("macos", "darwin", "osx", "aarch64-apple", "x86_64-apple", "arm64.tar.gz", "amd64.tar.gz")
     versions = []
     for release in github_releases("erlef/otp_builds"):
         if any(pattern in asset["name"].lower() for asset in release["assets"] for pattern in patterns):
             # Keep branch names such as master-latest.
-            versions.append(release["tag_name"].removeprefix("OTP-"))
+            tag = release["tag_name"]
+            versions.append(tag.removeprefix("OTP-"))
+            pin_assets(checksums, release, {f"{tag}-macos-{arch}.tar.gz" for arch in ("arm64", "amd64")})
     return versions
 
 
-def get_windows_versions():
+def get_windows_versions(checksums):
     """List each OTP release with the Windows installers published under its own tag."""
     versions = set()
     for release in github_releases("erlang/otp"):
@@ -111,6 +131,7 @@ def get_windows_versions():
         builds = [arch for arch in ("win32", "win64") if f"otp_{arch}_{version}.exe" in assets]
         if builds:
             versions.add(" ".join([version, *builds]))
+            pin_assets(checksums, release, {f"otp_{arch}_{version}.exe" for arch in builds})
     if not versions:
         raise RuntimeError("No Windows installers found in erlang/otp releases")
     return versions
@@ -140,13 +161,18 @@ if __name__ == "__main__":
     # Generate the Linux list that plugin copies from before the live index read
     write_legacy_prebuilt_versions()
 
+    # Keep pins even if an upstream release disappears or stops providing its digest.
+    pins = Path("../lib/otp_checksums.json")
+    checksums = json.loads(pins.read_text(encoding="utf-8"))
+
     # Generate prebuilt versions for macOS
     print("\nFetching macOS prebuilt versions...")
-    macos_versions = get_macos_prebuilt_versions()
+    macos_versions = get_macos_prebuilt_versions(checksums)
     if macos_versions:
         write_version_list("macos_prebuilt_versions.txt", macos_versions)
         print(f"Found {len(macos_versions)} macOS prebuilt versions, saved to macos_prebuilt_versions.txt")
     else:
         print("No macOS prebuilt versions found.")
 
-    write_version_list("windows_versions.txt", get_windows_versions())
+    write_version_list("windows_versions.txt", get_windows_versions(checksums))
+    pins.write_text(json.dumps(checksums, indent=2, sort_keys=True) + "\n", encoding="utf-8")
