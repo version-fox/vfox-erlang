@@ -54,7 +54,7 @@ Run the checks that CI runs before you push. The commands run from the repositor
 | Workflow files | `actionlint` (CI pins actionlint 1.7.12) | Lint |
 | License headers | `license-eye header check` | License |
 
-CI installs the tools with `go install github.com/version-fox/vfox@v1.1.0` and `go install github.com/rhysd/actionlint/cmd/actionlint@v1.7.12`. The end-to-end suites run in the E2E workflow, see [e2e.md](e2e.md).
+CI installs the tools with `go install github.com/version-fox/vfox@v1.1.0` and `go install github.com/rhysd/actionlint/cmd/actionlint@v1.7.12`. The macOS prebuilt test uses vfox 1.1.1 so `vfox exec erlang@26` can select an installed `26.2.3`. See [e2e.md](e2e.md) for the end-to-end suites.
 
 ## Adding files
 

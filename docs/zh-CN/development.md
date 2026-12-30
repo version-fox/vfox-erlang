@@ -54,7 +54,7 @@ ruff.toml        Python 检查和格式设置
 | 工作流文件 | `actionlint`（CI 固定 actionlint 1.7.12） | Lint |
 | 许可证头 | `license-eye header check` | License |
 
-CI 用下面的命令安装工具：`go install github.com/version-fox/vfox@v1.1.0` 和 `go install github.com/rhysd/actionlint/cmd/actionlint@v1.7.12`。端到端套件在 E2E 工作流中运行，见 [E2E 测试](e2e.md)。
+CI 用下面的命令安装工具：`go install github.com/version-fox/vfox@v1.1.0` 和 `go install github.com/rhysd/actionlint/cmd/actionlint@v1.7.12`。macOS 预编译测试使用 vfox 1.1.1，以便 `vfox exec erlang@26` 能选中已安装的 `26.2.3`。端到端套件见 [E2E 测试](e2e.md)。
 
 ## 添加文件
 

@@ -43,8 +43,9 @@ jobs:
           go-version-file: tests/e2e/go.mod
           cache: false
 
-      - name: Install vfox 1.1.0
-        run: go install github.com/version-fox/vfox@v1.1.0
+      # vfox exec resolves installed version prefixes starting with 1.1.1.
+      - name: Install vfox 1.1.1
+        run: go install github.com/version-fox/vfox@v1.1.1
 
       - name: add vfox-erlang plugin (Unix-like)
         run: |
