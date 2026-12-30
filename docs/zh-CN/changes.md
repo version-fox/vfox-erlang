@@ -4,6 +4,14 @@
 
 本文件按发布版本记录用户能察觉到的变化。已发布版本的发布说明以 [GitHub Releases](https://github.com/version-fox/vfox-erlang/releases) 为准。版本号后的日期是对应 GitHub Release 的发布日期（UTC）。
 
+## 1.2.11（2026-12-30）
+
+### 安全修复
+
+- 插件内置了 130 个 Windows 安装器和 146 个 macOS 预编译包的 SHA-256 校验值。校验不匹配时，vfox 会停止安装。对于没有内置校验值的二进制包（包括 macOS 分支构建），vfox 仍会发出警告并跳过校验，继续安装。
+- 插件会拒绝不安全的版本名，并在启动 Windows 安装器前检查 SDK 路径。Windows 路径仍可包含空格。
+- 从源码构建时，`OTP_CONFIGURE_ARGS` 只接受用空格分隔的普通参数，`DOC_TARGETS` 只接受目标名。请在调用 vfox 前展开变量。两个设置都不接受 Shell 表达式，`DOC_TARGETS` 也不接受 `make` 选项。（#99）
+
 ## 1.2.10（2026-12-30）
 
 ### 修复

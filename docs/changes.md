@@ -4,6 +4,14 @@
 
 What changed in each release, as a user notices it. For published versions, the release notes on [GitHub Releases](https://github.com/version-fox/vfox-erlang/releases) are the reference. The date after each version is the date of its GitHub Release, in UTC.
 
+## 1.2.11 (2026-12-30)
+
+### Security
+
+- The plugin bundles SHA-256 checksums for 130 Windows installers and 146 macOS prebuilt archives. vfox stops on a mismatch. For binaries without a bundled checksum, including macOS branch builds, vfox still warns and continues without verification.
+- The plugin rejects unsafe version names and checks the Windows SDK path before starting the installer. Spaces in Windows paths still work.
+- Source builds accept plain, space-separated options in `OTP_CONFIGURE_ARGS` and target names in `DOC_TARGETS`. Expand variables before invoking vfox. The plugin rejects shell expressions in either setting and `make` options in `DOC_TARGETS`. (#99)
+
 ## 1.2.10 (2026-12-30)
 
 ### Fixed
