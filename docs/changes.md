@@ -4,14 +4,15 @@
 
 What changed in each release, as a user notices it. For published versions, the release notes on [GitHub Releases](https://github.com/version-fox/vfox-erlang/releases) are the reference. The date after each version is the date of its GitHub Release, in UTC.
 
-## Unreleased
+## 1.2.10 (2026-12-30)
 
 ### Fixed
 
-- Older source releases use a prepared archive when available. Tag snapshots missing `configure` run `./otp_build autoconf` first. (#68)
-- For OTP 24 and earlier, vfox verifies the release source archive against `SHA256.txt` when the release provides it. (#96)
+- For OTP 24 and earlier, source builds prefer the release archive. If a tag archive lacks `configure`, the plugin runs `./otp_build autoconf` first. (#68)
+- Before unpacking `otp_src_<version>.tar.gz`, vfox checks it against the release's `SHA256.txt`. If that file returns HTTP 404, vfox warns and continues. Other lookup errors, missing or invalid entries, duplicate entries and checksum mismatches stop the install. (#96)
 - Linux prebuilt installations pass their final directory to OTP's installer, so the launchers work on OTP 24 and earlier. (#69)
 - Windows searches list the releases with an installer for the selected architecture. (#70)
+- On Windows, `vfox install erlang@28.0 --as myotp` runs the installer for 28.0 in the `myotp` directory. (#95)
 - `vfox use` can resolve an installed prefix. On vfox 1.1.1, `exec` also resolves prefixes and can install a missing version. (#71)
 - On Linux and macOS, automatic links keep pointing to the original OTP directory when mise updates an alias. (#72)
 - Detection uses the active release in `start_erl.data` when several releases share a directory. (#73)
@@ -19,7 +20,12 @@ What changed in each release, as a user notices it. For published versions, the 
 - Multi-format `DOC_TARGETS` values reach both documentation steps intact. (#75)
 - The troubleshooting guides now work after vfox removes a failed installation. (#76)
 - A failed GitHub API page stops a version list refresh before it can replace the macOS list with a partial one. (#77)
-- On Windows, `vfox install erlang@28.0 --as myotp` runs the installer for 28.0 in the `myotp` directory. (#95)
+- The [linking guide](link.md) explains that `vfox link --detect erlang` asks once for the whole list and shows how to link just one installation. (#86)
+- When you copy commands in quick succession on the website, the confirmation reflects only the latest click. (#85)
+
+### Added
+
+- The [bilingual installation guide](https://version-fox.github.io/vfox-erlang/en/) covers five installation methods and includes a video with shareable chapter links, captions and optional music.
 
 ## 1.2.9 (2026-12-24)
 
