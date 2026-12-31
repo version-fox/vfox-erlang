@@ -81,6 +81,17 @@ vfox uninstall erlang@26.2.3
 
 A linked version, see [link.md](link.md), is removed from the list by `vfox uninstall`, but the Erlang/OTP that it points to stays on the machine.
 
+## Headers and libraries
+
+With vfox 1.1.1 or later, use the same installed version for both commands. Omit `@27.3.4` to query the active version.
+
+```shell
+vfox include-path erlang@27.3.4
+vfox lib-path erlang@27.3.4
+```
+
+The commands print the `usr/include` directory for `erl_nif.h` and `ei.h`, and the `usr/lib` directory for `libei.a` (`ei.lib` on Windows). They work with source builds, prebuilt packages, Windows installers and [linked versions](link.md). If the installation lacks a requested directory, the command fails. Some system packages ship development files separately.
+
 ## Branch and maintenance versions
 
 A branch name such as `master` or `maint-27` installs what the branch contains at install time, so two installs with the same name can get different builds.

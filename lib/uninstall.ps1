@@ -1,0 +1,138 @@
+# Copyright 2026 vfox-erlang contributors
+#
+# Licensed under the Apache License, Version 2.0 (the "License");
+# you may not use this file except in compliance with the License.
+# You may obtain a copy of the License at
+#
+#   http://www.apache.org/licenses/LICENSE-2.0
+#
+# Unless required by applicable law or agreed to in writing, software
+# distributed under the License is distributed on an "AS IS" BASIS,
+# WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+# See the License for the specific language governing permissions and
+# limitations under the License.
+
+param([Parameter(Mandatory)][string]$Sdk)
+$ErrorActionPreference = 'Stop'
+$Sdk = [IO.Path]::GetFullPath($Sdk)
+$root = [IO.Path]::Combine($Sdk, 'release')
+$exe = [IO.Path]::Combine($root, 'Uninstall.exe')
+foreach ($path in @([IO.Path]::GetDirectoryName($Sdk), $Sdk, $root, $exe)) {
+    if ([IO.File]::GetAttributes($path) -band [IO.FileAttributes]::ReparsePoint) { return }
+}
+
+# NSIS removes the shared app key from BOTH hives. Its versioned key uses the
+# emulator version, not the OTP release or the name vfox assigned to a copy.
+$erts = @(Get-ChildItem -LiteralPath $root -Directory -Filter 'erts-*')
+if ($erts.Count -ne 1 -or $erts[0].Name -notmatch '^erts-(\d+(?:\.\d+)*)$') {
+    throw "Cannot identify the ERTS version under $root"
+}
+$install = 'Software\Ericsson\Erlang\' + $Matches[1]
+$app = 'Software\Microsoft\Windows\CurrentVersion\Uninstall\Erlang OTP'
+$commands = @($exe, ('"' + $exe + '"'))
+$hives = foreach ($name in 'LocalMachine', 'CurrentUser') {
+    [Microsoft.Win32.RegistryKey]::OpenBaseKey($name, 'Registry32')
+}
+function Get-Registration($hive, $path, $name) {
+    $key = $hive.OpenSubKey($path)
+    if ($key) {
+        try {
+            $value = $key.GetValue($name, '', 'DoNotExpandEnvironmentNames')
+            if ($value -is [string]) { return $value }
+            return ''
+        }
+        finally { $key.Close() }
+    }
+}
+
+$ownsApp = $false
+$shared = $false
+$folders = @()
+foreach ($hive in $hives) {
+    $command = Get-Registration $hive $app 'UninstallString'
+    if ($command -in $commands) { $ownsApp = $true }
+    elseif ($null -ne $command) { $shared = $true }
+
+    $owner = Get-Registration $hive $install ''
+    if ($owner -eq $root) {
+        $folders += Get-Registration $hive $install 'Start Menu Folder'
+    } elseif ($null -ne $owner) { $shared = $true }
+}
+
+# Different patches of one OTP release can share a Start menu folder. NSIS
+# deletes by name alone. Check every target, including the older werl launcher.
+$targets = @{
+    'Erlang.lnk' = @("$root\bin\erl.exe", "$root\bin\werl.exe")
+    'Erlang Documentation.lnk' = @("$root\doc\index.html")
+    'Uninstall.lnk' = @($exe)
+}
+$links = @{}
+foreach ($folder in $folders) {
+    if (!$folder) { continue }
+    if ($folder -notmatch '^Erlang OTP [0-9.]+ \((x64|i386|arm64)\)$') {
+        $shared = $true
+        continue
+    }
+    foreach ($scope in 'CommonPrograms', 'Programs') {
+        $programs = [Environment]::GetFolderPath($scope)
+        if (!$programs) { continue }
+        $dir = [IO.Path]::Combine($programs, $folder)
+        if (![IO.Directory]::Exists($dir)) { continue }
+        if ([IO.File]::GetAttributes($dir) -band [IO.FileAttributes]::ReparsePoint) {
+            $shared = $true
+            continue
+        }
+        foreach ($name in $targets.Keys) {
+            $path = [IO.Path]::Combine($dir, $name)
+            if (![IO.File]::Exists($path)) { continue }
+            $shell = New-Object -ComObject WScript.Shell
+            if (([IO.File]::GetAttributes($path) -band [IO.FileAttributes]::ReparsePoint) -or
+                $shell.CreateShortcut($path).TargetPath -notin $targets[$name]) {
+                $shared = $true
+            } else { $links[$path] = $dir }
+        }
+    }
+}
+
+if ($ownsApp -and !$shared -and $folders.Count) {
+    # NSIS checks the class and DefaultIcon before removing file associations.
+    # _?= runs it in place, so we wait for cleanup, not just its launcher.
+    $process = Start-Process -FilePath $exe -ArgumentList "/S _?=$root" -Wait -PassThru
+    if ($process.ExitCode -ne 0) { throw "Erlang/OTP uninstaller failed: $($process.ExitCode)" }
+} else {
+    # The app and file types can have different owners. Match both values
+    # the installer checks, in the same hive, not the merged HKCR view.
+    $types = @{ erl = 'ErlangSource'; hrl = 'ErlangHeader'; beam = 'ErlangBeam' }
+    foreach ($hive in $hives) {
+        foreach ($ext in $types.Keys) {
+            $association = "Software\Classes\.$ext"
+            $class = 'Software\Classes\' + $types[$ext]
+            if ((Get-Registration $hive $association '') -ne $types[$ext] -or
+                (Get-Registration $hive "$class\DefaultIcon" '') -ne "$root\usr\lib\icons\${ext}_icon.ico") { continue }
+            $compile = Get-Registration $hive "$class\shell\compile\command" ''
+            if ($null -ne $compile -and $compile -ne ('"' + $root + '\bin\erlc.exe" "%1"')) { continue }
+
+            # Keep OpenWith and any other programs' entries on the extension.
+            $key = $hive.OpenSubKey($association, $true)
+            try {
+                $key.DeleteValue('')
+                $empty = !$key.ValueCount -and !$key.SubKeyCount
+            } finally { $key.Close() }
+            if ($empty) { $hive.DeleteSubKey($association) }
+            $hive.DeleteSubKeyTree($class)
+        }
+    }
+}
+
+# For a shared install, clean only the exact records and links owned by this
+# release. Older uninstallers can leave a nonempty ERTS key behind too.
+foreach ($path in $links.Keys) {
+    if (![IO.File]::Exists($path)) { continue }
+    $dir = $links[$path]
+    [IO.File]::Delete($path)
+    if (![IO.Directory]::GetFileSystemEntries($dir).Length) { [IO.Directory]::Delete($dir) }
+}
+foreach ($hive in $hives) {
+    if ((Get-Registration $hive $app 'UninstallString') -in $commands) { $hive.DeleteSubKey($app) }
+    if ((Get-Registration $hive $install '') -eq $root) { $hive.DeleteSubKey($install) }
+}

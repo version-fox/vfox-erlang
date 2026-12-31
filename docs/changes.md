@@ -4,6 +4,18 @@
 
 What changed in each release, as a user notices it. For published versions, the release notes on [GitHub Releases](https://github.com/version-fox/vfox-erlang/releases) are the reference. The date after each version is the date of its GitHub Release, in UTC.
 
+## Unreleased
+
+### Fixed
+
+- On Windows, `vfox uninstall` cleans up the removed OTP installation's registry entries, Start menu shortcuts and file associations without uninstalling linked versions. (#101)
+- On Windows, `vfox link --detect erlang` finds mise installations under `%LOCALAPPDATA%\mise` by default and links the physical version directory instead of a moving alias. (#102)
+
+### Added
+
+- With vfox 1.1.1 or later, `vfox include-path` and `vfox lib-path` report the [header and library directories](versions.md#headers-and-libraries) of an installed or linked OTP. (#100)
+- Linux, macOS and Windows CI now tests the checked-out plugin with mise 2026.12.22 and checks where vfox links mise's own OTP installation. (#103)
+
 ## 1.2.11 (2026-12-30)
 
 ### Security

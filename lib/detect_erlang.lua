@@ -57,6 +57,22 @@ function detect.is_runnable(path)
     return os.execute("test -x " .. erlangUtils.shell_quote(path)) == 0
 end
 
+-- io.popen goes through cmd.exe, which expands %variables% even inside quotes. Pass the
+-- path as UTF-8 bytes, never as part of either shell's syntax, and read UTF-8 back.
+local function windows_command(path, script)
+    local bytes = {}
+    for i = 1, #path do
+        bytes[i] = path:byte(i)
+    end
+    return [[""%SystemRoot%\System32\WindowsPowerShell\v1.0\powershell.exe" -NoProfile -NonInteractive -Command "]]
+        .. "$ErrorActionPreference = 'Stop'; [Console]::OutputEncoding = [Text.UTF8Encoding]::new($false); "
+        .. "$p = [Text.Encoding]::UTF8.GetString([byte[]]("
+        .. table.concat(bytes, ",")
+        .. ")); "
+        .. script:gsub("\n", " ")
+        .. '" 2>nul"'
+end
+
 --- Lists the immediate children of dir as full paths, or {} when dir cannot be listed.
 function detect.list_children(dir)
     if dir == nil or dir == "" or io.popen == nil then
@@ -64,7 +80,7 @@ function detect.list_children(dir)
     end
     local command
     if erlangUtils.is_windows() then
-        command = "dir /b /ad " .. erlangUtils.shell_quote(dir) .. " 2>nul"
+        command = windows_command(dir, "Get-ChildItem -LiteralPath $p -Directory -Force -Name")
     else
         command = "ls -1 " .. erlangUtils.shell_quote(dir) .. " 2>/dev/null"
     end
@@ -107,26 +123,49 @@ end
 
 --- Returns true for paths that vfox manages itself, which must never be detected.
 local function is_vfox_managed(path)
-    local p = string.lower(path or "")
-    return string.find(p, "/.vfox/", 1, true) ~= nil or string.find(p, "\\.vfox\\", 1, true) ~= nil
+    local p = string.lower(path or ""):gsub("\\", "/") .. "/"
+    return string.find(p, "/.vfox/", 1, true) ~= nil
 end
 
---- Resolve a Unix installation before recording its path. A moving alias
---- such as mise's "26" must not change an already linked 26.2.3.
+-- Resolve-Path alone leaves junctions in place. Follow both junctions and symlinks, including
+-- in a parent (e.g. a linked prefix above lib/erlang). Windows PowerShell 5.1 has Target but
+-- not ResolveLinkTarget. Resolve relative targets against their parent and bound link chains.
+local windows_root = [[
+    $p = [IO.Path]::GetFullPath($p);
+    for ($i = 0; $i -lt 64; $i++) {
+        $dir = Get-Item -LiteralPath $p -Force;
+        while ($dir -and -not ($dir.Attributes -band [IO.FileAttributes]::ReparsePoint)) { $dir = $dir.Parent };
+        if (-not $dir) { [Console]::WriteLine($p); exit 0 };
+        $target = [string](Get-Item -LiteralPath $dir.FullName -Force).Target;
+        if (-not $target) { exit 1 };
+        $next = [IO.Path]::Combine($dir.Parent.FullName, $target);
+        $p = [IO.Path]::GetFullPath($next + $p.Substring($dir.FullName.Length))
+    };
+    exit 1
+]]
+
+--- A moving alias such as mise's "28" must not change an already linked 28.1.
 function detect.physical_root(path)
-    if erlangUtils.is_windows() then
-        return path
-    end
     if io.popen == nil then
         return nil
     end
-    local pipe = io.popen("cd -P " .. erlangUtils.shell_quote(path) .. " 2>/dev/null && pwd -P", "r")
+    local windows = erlangUtils.is_windows()
+    local command = windows and windows_command(path, windows_root)
+        or "cd -P " .. erlangUtils.shell_quote(path) .. " 2>/dev/null && pwd -P"
+    local pipe = io.popen(command, "r")
     if pipe == nil then
         return nil
     end
     local root = pipe:read("*l")
-    pipe:close()
-    if root and root:sub(1, 1) == "/" then
+    local status = pipe:close()
+    if not root or (status ~= 0 and status ~= true) then
+        return nil
+    end
+    if windows then
+        if root:match("^%a:[/\\]") or root:match("^\\\\[^\\]+\\[^\\]+") then
+            return (root:gsub("\r$", ""))
+        end
+    elseif root:sub(1, 1) == "/" then
         return root
     end
     return nil
@@ -183,32 +222,34 @@ function detect.candidate_roots()
         end
     end
 
-    local home = os.getenv("HOME") or ""
+    local data_home = erlangUtils.get_config_from_env("XDG_DATA_HOME")
     if erlangUtils.is_windows() then
-        local userprofile = os.getenv("USERPROFILE") or ""
+        data_home = data_home or erlangUtils.get_config_from_env("LOCALAPPDATA")
         local programfiles = os.getenv("ProgramFiles") or "C:\\Program Files"
         local programfiles_x86 = os.getenv("ProgramFiles(x86)")
         local prefixes = { "erlang otp", "erl" }
         add(programfiles, "installed in Program Files", "matching", prefixes)
         add(programfiles_x86, "installed in Program Files (x86)", "matching", prefixes)
-        if userprofile ~= "" then
-            add(under(userprofile, ".local", "share", "mise", "installs", "erlang"), "installed by mise", "children")
+    else
+        add("/usr/lib/erlang", "installed by a system package", "self")
+        add("/usr/local/lib/erlang", "installed under /usr/local", "self")
+        add("/opt/erlang", "installed under /opt/erlang", "children")
+        add("/opt/homebrew/opt/erlang", "installed by Homebrew", "self")
+        add("/usr/local/opt/erlang", "installed by Homebrew", "self")
+        add("/home/linuxbrew/.linuxbrew/opt/erlang", "installed by Homebrew", "self")
+        add("/opt/homebrew/Cellar/erlang", "installed by Homebrew", "children")
+        add("/usr/local/Cellar/erlang", "installed by Homebrew", "children")
+        add("/home/linuxbrew/.linuxbrew/Cellar/erlang", "installed by Homebrew", "children")
+        local home = erlangUtils.get_config_from_env("HOME")
+        if home then
+            data_home = data_home or under(home, ".local", "share")
+            add(under(home, ".asdf", "installs", "erlang"), "installed by asdf", "children")
         end
-        return roots
     end
 
-    add("/usr/lib/erlang", "installed by a system package", "self")
-    add("/usr/local/lib/erlang", "installed under /usr/local", "self")
-    add("/opt/erlang", "installed under /opt/erlang", "children")
-    add("/opt/homebrew/opt/erlang", "installed by Homebrew", "self")
-    add("/usr/local/opt/erlang", "installed by Homebrew", "self")
-    add("/home/linuxbrew/.linuxbrew/opt/erlang", "installed by Homebrew", "self")
-    add("/opt/homebrew/Cellar/erlang", "installed by Homebrew", "children")
-    add("/usr/local/Cellar/erlang", "installed by Homebrew", "children")
-    add("/home/linuxbrew/.linuxbrew/Cellar/erlang", "installed by Homebrew", "children")
-    if home ~= "" then
-        add(under(home, ".asdf", "installs", "erlang"), "installed by asdf", "children")
-        add(under(home, ".local", "share", "mise", "installs", "erlang"), "installed by mise", "children")
+    local mise = erlangUtils.get_config_from_env("MISE_DATA_DIR") or (data_home and under(data_home, "mise"))
+    if mise then
+        add(under(mise, "installs", "erlang"), "installed by mise", "children")
     end
     return roots
 end

@@ -50,6 +50,12 @@ Windows 不提供 `master`、`maint-27` 这样的分支名。
 
 如果 Erlang/OTP 是在 vfox 之外用官方安装器装的，`vfox link --detect erlang` 可以直接使用那份安装，而不用再装一份。见 [链接已安装的 Erlang/OTP](link.md)。
 
+## 卸载
+
+对于由 vfox 安装的版本，`vfox uninstall erlang@25.3.2.12` 会通过 Windows PowerShell 检查注册表和开始菜单快捷方式。如果安装器记录属于这个版本，vfox 会静默运行它的 `release\Uninstall.exe` 并等待结束。如果多个版本共用记录，插件只清理能确认属于这份安装的注册表项、文件关联和快捷方式。插件不会执行注册表中的命令。
+
+如果清理失败，vfox 会在删除版本目录前停止。请关闭正在运行的 Erlang 程序，查看报错，并用安装时的权限重试。卸载链接的版本只会移除链接。
+
 ## 出错时
 
 如果安装器这一步失败，见 [问题排查](troubleshooting.md)。

@@ -14,6 +14,8 @@ vfox 会调用 `hooks/` 中的钩子：
 | `PreInstall` | `hooks/pre_install.lua` | 检查是否给出了版本号；除分支名（`master`、`maint`、`maint-<数字>`，以及在 macOS 上设置了 `USE_PREBUILT_OTP` 时的 `-latest` 分支名，如 `master-latest`）外，还检查版本列表中是否有该版本。返回下载地址和上游提供的 SHA-256：Linux 预编译包取自 `builds.txt`，发布的源码包取自 `SHA256.txt`。Windows 使用官方安装器：arm64 使用 32 位安装器（发布页面提供时），下载前先用 HEAD 请求检查。设置了 `USE_PREBUILT_OTP` 时，Linux 使用 Bob 的包，macOS 使用 erlef/otp_builds 的包。[源码构建](source-build.md)时，OTP 24 及更早版本优先使用发布的源码包。发布页的校验值不适用于标签或分支源码包。 |
 | `PostInstall` | `hooks/post_install.lua` | 处理下载的内容。Windows 运行安装器；Linux 预编译包运行 OTP 自带的 `Install` 脚本；macOS 预编译包的文件被移入 `release/`；源码构建会先检查安装路径：路径中含有空格、制表符、换行符、单引号、双引号、美元符号或反引号时拒绝安装。PreInstall 已在下载前检查过该路径，这里是第二次检查。否则依次配置、构建、安装，并构建、安装文档块。 |
 | `EnvKeys` | `hooks/env_keys.lua` | 把 `PATH` 设为 `release/bin`、`lib/erlang/bin` 和 `bin` 中第一个包含 `erl`（Windows 上为 `erl.exe`）的目录。目录是通过查找可执行文件找到的，所以源码构建、预编译安装和链接的安装都能工作。 |
+| `Paths` | `hooks/paths.lua` | 返回同一份 OTP 安装中实际存在的 `usr/include` 和 `usr/lib` 目录。源码安装的这两个目录位于 `release/lib/erlang` 下。 |
+| `PreUninstall` | `hooks/pre_uninstall.lua` | 在 Windows 上调用 `lib/uninstall.ps1` 核对归属并清理[安装器记录](windows.md#卸载)。出错时停止卸载。vfox 会为链接的版本跳过此钩子。 |
 | `PreUse` | `hooks/pre_use.lua` | 先匹配已安装的完整名称，再尝试带或不带 `OTP-` 的另一种写法。都未命中时返回 `nil`，由 vfox 处理前缀匹配和 `exec` 自动安装。 |
 | `Detect` | `hooks/detect.lua` | 扫描 [链接已安装的 Erlang/OTP](link.md) 中列出的位置，为 `vfox link --detect` 找出已有的安装。扫描代码在 `lib/detect_erlang.lua` 中。 |
 
@@ -24,9 +26,9 @@ PreInstall 拒绝安装（例如版本名不在版本列表中，或源码构建
 ```
 .github/         CI 工作流和 Dependabot 设置，见其他工作流
 hooks/           vfox 钩子，每个钩子一个文件
-lib/             共享的 Lua 辅助代码和随插件发布的 Windows、macOS 校验值
+lib/             Lua 辅助代码、Windows 清理脚本和随插件发布的 Windows、macOS 校验值
 tests/           离线 Lua 测试（tests/*_test.lua）和 Go 端到端套件（tests/e2e）
-assets/          版本列表、hello.erl、get_all_otp_versions.py、图标和图片
+assets/          版本列表、hello.erl、cnode.c、get_all_otp_versions.py、图标和图片
 website/         中英双语文档网站及其构建脚本
 docs/            本文档；docs/zh-CN/ 存放中文页面
 metadata.lua     插件名、版本、最低 vfox 版本（minRuntimeVersion）和 manifest 地址
@@ -54,7 +56,7 @@ ruff.toml        Python 检查和格式设置
 | 工作流文件 | `actionlint`（CI 固定 actionlint 1.7.12） | Lint |
 | 许可证头 | `license-eye header check` | License |
 
-CI 用下面的命令安装工具：`go install github.com/version-fox/vfox@v1.1.0` 和 `go install github.com/rhysd/actionlint/cmd/actionlint@v1.7.12`。macOS 预编译测试使用 vfox 1.1.1，以便 `vfox exec erlang@26` 能选中已安装的 `26.2.3`。端到端套件见 [E2E 测试](e2e.md)。
+CI 的离线测试继续使用 vfox 1.1.0。编译 `cnode.c` 的 [E2E 测试](e2e.md)使用 vfox 1.1.1 提供的 `include-path` 和 `lib-path` 命令。macOS 预编译测试还会检查 `vfox exec erlang@26` 能否选中已安装的 `26.2.3`。
 
 ## 添加文件
 

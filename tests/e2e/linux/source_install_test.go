@@ -64,6 +64,7 @@ func buildSourceOTP(t *testing.T) {
 	common.UseGlobal(t, sb, version)
 
 	common.AssertOTPRelease(t, sb, version)
+	common.CompileAndRunCNode(t, sb, version)
 	common.CompileAndRunHello(t, sb, version)
 	common.AssertDocChunks(t, sb, version)
 }

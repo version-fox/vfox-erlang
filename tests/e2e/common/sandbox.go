@@ -78,6 +78,7 @@ func (sb Sandbox) Env(extra ...string) []string {
 		"VFOX_HOME":        true,
 		"HOME":             true,
 		"USERPROFILE":      true,
+		"MISE_DATA_DIR":    true,
 		"USE_PREBUILT_OTP": true,
 	}
 	for _, kv := range extra {
@@ -85,7 +86,7 @@ func (sb Sandbox) Env(extra ...string) []string {
 	}
 
 	inherited := os.Environ()
-	env := make([]string, 0, len(inherited)+len(extra)+3)
+	env := make([]string, 0, len(inherited)+len(extra)+4)
 	for _, kv := range inherited {
 		key := envKey(kv)
 		if replaced[key] || strings.HasPrefix(key, "__VFOX_") {
@@ -97,6 +98,7 @@ func (sb Sandbox) Env(extra ...string) []string {
 		"VFOX_HOME="+sb.VfoxHome,
 		"HOME="+sb.Home,
 		"USERPROFILE="+sb.Home,
+		"MISE_DATA_DIR="+filepath.Join(sb.Home, ".local", "share", "mise"),
 	)
 	return append(env, extra...)
 }

@@ -56,6 +56,15 @@ macOS 预编译的分支名以 `-latest` 结尾，例如 `maint-27-latest` 和 `
 
 源码构建会安装 EEP-48 文档块，因此在 Erlang Shell 中可以使用 `h(lists).`。
 
+## 头文件和库
+
+编译 NIF、端口驱动或 C 节点时，可以用 vfox 1.1.1 或更高版本查询已安装或已链接的 OTP 的[开发文件目录](docs/zh-CN/versions.md#头文件和库)：
+
+```shell
+vfox include-path erlang@27.3.4
+vfox lib-path erlang@27.3.4
+```
+
 ## 使用机器上已有的 Erlang/OTP
 
 如果 Erlang/OTP 已经装在机器上（来自发行版软件包、Homebrew、`make install`、asdf、mise 或 Windows 安装器），vfox 可以直接使用它，而不必再构建一份。这需要 vfox 1.1.0 或更高版本。

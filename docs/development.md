@@ -14,6 +14,8 @@ vfox calls the hooks in `hooks/`:
 | `PreInstall` | `hooks/pre_install.lua` | Checks that a version was given and, unless it is a branch name (`master`, `maint`, `maint-<number>`, or, with `USE_PREBUILT_OTP` set on macOS, a `-latest` branch name such as `master-latest`), that the version list shows it. Returns the download URL and any published SHA-256 from `builds.txt` for Linux prebuilts or `SHA256.txt` for release source distributions. Windows uses the official installer: on arm64, the 32-bit one when the release publishes it, checked with a HEAD request before the download. With `USE_PREBUILT_OTP` set, Linux uses the Bob package and macOS the erlef/otp_builds package. For [source builds](source-build.md), OTP 24 and earlier prefer the release distribution. Tag and branch archives have no release checksum. |
 | `PostInstall` | `hooks/post_install.lua` | Installs what was downloaded. Windows runs the installer. A Linux prebuilt package runs OTP's `Install` script. A macOS prebuilt package is moved into `release/`. A source build is refused first if its install path holds a space, a tab, a newline, an apostrophe, a double quote, a dollar sign or a backtick. PreInstall refuses that path before the download, so this is a second check. Otherwise it is configured, built and installed, and its documentation chunks are built and installed. |
 | `EnvKeys` | `hooks/env_keys.lua` | Sets `PATH` to the first of `release/bin`, `lib/erlang/bin` and `bin` that contains `erl` (`erl.exe` on Windows). The directory is found by looking for the executable, so source builds, prebuilt installs and linked installs all work. |
+| `Paths` | `hooks/paths.lua` | Reports existing `usr/include` and `usr/lib` directories from one OTP tree. Source installs keep that tree under `release/lib/erlang`. |
+| `PreUninstall` | `hooks/pre_uninstall.lua` | On Windows, calls `lib/uninstall.ps1` to check ownership and clean up [installer registrations](windows.md#uninstalling). An error stops removal. vfox skips this hook for links. |
 | `PreUse` | `hooks/pre_use.lua` | Tries the exact installed name, then the other spelling with or without `OTP-`. Returns `nil` on a miss so vfox can resolve a prefix or install a missing release for `exec`. |
 | `Detect` | `hooks/detect.lua` | Scans the locations listed in [link.md](link.md) for existing Erlang/OTP installations, for `vfox link --detect`. The scanning code is in `lib/detect_erlang.lua`. |
 
@@ -24,9 +26,9 @@ A refusal, such as a version name that the version list does not show, or a sour
 ```
 .github/         CI workflows and Dependabot settings, see Other workflows below
 hooks/           vfox hooks, one file per hook
-lib/             shared Lua helpers and bundled Windows and macOS checksums
+lib/             Lua helpers, Windows cleanup script and bundled Windows and macOS checksums
 tests/           offline Lua tests (tests/*_test.lua) and the Go end-to-end suites (tests/e2e)
-assets/          version lists, hello.erl, get_all_otp_versions.py, logo and images
+assets/          version lists, hello.erl, cnode.c, get_all_otp_versions.py, logo and images
 website/         the bilingual documentation site and its build script
 docs/            this documentation; docs/zh-CN/ holds the Chinese pages
 metadata.lua     plugin name, version, minimum vfox version (minRuntimeVersion) and manifest URL
@@ -54,7 +56,7 @@ Run the checks that CI runs before you push. The commands run from the repositor
 | Workflow files | `actionlint` (CI pins actionlint 1.7.12) | Lint |
 | License headers | `license-eye header check` | License |
 
-CI installs the tools with `go install github.com/version-fox/vfox@v1.1.0` and `go install github.com/rhysd/actionlint/cmd/actionlint@v1.7.12`. The macOS prebuilt test uses vfox 1.1.1 so `vfox exec erlang@26` can select an installed `26.2.3`. See [e2e.md](e2e.md) for the end-to-end suites.
+CI keeps the offline tests on vfox 1.1.0. The [E2E suites](e2e.md) that compile `cnode.c` use vfox 1.1.1 for `include-path` and `lib-path`. The macOS prebuilt test also checks that `vfox exec erlang@26` selects an installed `26.2.3`.
 
 ## Adding files
 

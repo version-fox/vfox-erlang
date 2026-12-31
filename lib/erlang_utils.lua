@@ -214,23 +214,29 @@ function erlang_utils.bob_build_name(version)
     return version
 end
 
+-- A vfox install, a linked prefix and a standalone OTP tree, in lookup order.
+function erlang_utils.install_roots(root)
+    return {
+        erlang_utils.join(root, "release"),
+        erlang_utils.join(erlang_utils.join(root, "lib"), "erlang"),
+        root,
+    }
+end
+
 --- Returns the bin directory of an Erlang/OTP root. Source builds of this plugin keep bin
 --- under release/, prebuilt and linked installs keep it at the root, and some prefixes keep
 --- the root under lib/erlang. Prefer the dedicated directory to a shared
 --- prefix's bin, which may also contain a link to erl and unrelated commands.
 function erlang_utils.find_bin_dir(root)
     local exe = erlang_utils.is_windows() and "erl.exe" or "erl"
-    local candidates = { { "release", "bin" }, { "lib", "erlang", "bin" }, { "bin" } }
-    for _, parts in ipairs(candidates) do
-        local dir = root
-        for _, part in ipairs(parts) do
-            dir = erlang_utils.join(dir, part)
-        end
+    local roots = erlang_utils.install_roots(root)
+    for _, candidate in ipairs(roots) do
+        local dir = erlang_utils.join(candidate, "bin")
         if erlang_utils.file_exists(erlang_utils.join(dir, exe)) then
             return dir
         end
     end
-    return erlang_utils.join(erlang_utils.join(root, "release"), "bin")
+    return erlang_utils.join(roots[1], "bin")
 end
 
 --- Splits a release name such as OTP-29.1.2, 29.1.2 or OTP-29.0-rc3 into its numbers. A release

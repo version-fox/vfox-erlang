@@ -56,6 +56,15 @@ See [docs/versions.md](docs/versions.md) for searching, installing, switching sc
 
 Source builds install the EEP-48 documentation chunks, so `h(lists).` works in the Erlang shell.
 
+## Headers and libraries
+
+With vfox 1.1.1 or later, ask an installed or linked OTP version for its [development directories](docs/versions.md#headers-and-libraries) when building a NIF, port driver or C node:
+
+```shell
+vfox include-path erlang@27.3.4
+vfox lib-path erlang@27.3.4
+```
+
 ## Use an Erlang/OTP already on the machine
 
 If Erlang/OTP is already installed, from a distribution package, Homebrew, `make install`, asdf, mise or the Windows installer, vfox can use it instead of building another copy. This needs vfox 1.1.0 or later.

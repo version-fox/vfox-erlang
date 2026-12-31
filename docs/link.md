@@ -27,12 +27,14 @@ vfox list erlang               # linked versions are marked and show their path
 - A location counts as an installation when it contains `bin/erl` (`bin\erl.exe` on Windows) and a `releases/<release>/OTP_VERSION` file. The check looks in the location itself and in its `lib/erlang` subdirectory. On Linux and macOS, `bin/erl` must also have the execute bit: a file that cannot run is not listed.
 - The version name comes from the `OTP_VERSION` file, for example `26.2.3`. No prefix is added.
 - When a directory contains several releases, the second field of `releases/start_erl.data` identifies the active release. The plugin reads its `OTP_VERSION`. If that record is unavailable, it uses the newest readable final version, or the newest release candidate when there is no final version.
-- On Linux and macOS the link records the physical directory. If mise later moves `26` and `latest` to 26.2.5, a linked `erlang@26.2.3` still uses the original directory. If you remove that directory, link a version that is still installed.
+- On Linux, macOS and Windows, detection follows symbolic links and Windows junctions, even to installations outside the scanned directory. It records the physical directory, not a moving alias. If mise redirects `28` or `latest`, `erlang@28.1` still points to the original installation. Unresolvable links are skipped.
 - When several installations report the same version, only one is offered: the first one in sorted order of version and path.
 - Versions that vfox has already installed or linked are skipped.
 - Paths that contain a `.vfox` directory are not scanned, because vfox manages those itself.
 
 ## Where it looks
+
+For [mise](mise.md), the plugin looks under `installs/erlang` in the mise data directory. It uses `MISE_DATA_DIR` if set, otherwise `XDG_DATA_HOME/mise` if `XDG_DATA_HOME` is set, otherwise the platform default below. Run vfox with the same environment as mise.
 
 On Linux and macOS:
 
@@ -44,16 +46,16 @@ On Linux and macOS:
 | `/opt/homebrew/opt/erlang`, `/usr/local/opt/erlang`, `/home/linuxbrew/.linuxbrew/opt/erlang` | Homebrew links; the OTP root is `lib/erlang` below them |
 | `/opt/homebrew/Cellar/erlang/*`, `/usr/local/Cellar/erlang/*`, `/home/linuxbrew/.linuxbrew/Cellar/erlang/*` | each Homebrew version directory |
 | `~/.asdf/installs/erlang/*` | asdf |
-| `~/.local/share/mise/installs/erlang/*` | mise |
+| `~/.local/share/mise/installs/erlang/*` | mise default |
 
-On Windows:
+On Windows, detection uses Windows PowerShell to list directories and resolve links:
 
 | Location | Notes |
 | --- | --- |
 | `%ProgramFiles%` and `%ProgramFiles(x86)%` | directories whose names start with `Erlang OTP` (with the space) or `erl`, case-insensitive |
-| `%USERPROFILE%\.local\share\mise\installs\erlang\*` | mise |
+| `%LOCALAPPDATA%\mise\installs\erlang\*` | mise default |
 
-An installation outside these locations is not found. Link it by hand, as described below.
+If an installation is not reachable from these locations, link it by hand.
 
 ## Link an installation by hand
 

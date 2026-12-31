@@ -4,6 +4,18 @@
 
 本文件按发布版本记录用户能察觉到的变化。已发布版本的发布说明以 [GitHub Releases](https://github.com/version-fox/vfox-erlang/releases) 为准。版本号后的日期是对应 GitHub Release 的发布日期（UTC）。
 
+## 未发布
+
+### 修复
+
+- 在 Windows 上，`vfox uninstall` 会清理待卸载 OTP 版本的注册表项、开始菜单快捷方式和文件关联。链接的版本仍只移除链接。（#101）
+- 在 Windows 上，`vfox link --detect erlang` 默认从 `%LOCALAPPDATA%\mise` 查找 mise 安装的版本，链接指向实际版本目录，不随别名变化。（#102）
+
+### 新增
+
+- 使用 vfox 1.1.1 或更高版本时，可以通过 `vfox include-path` 和 `vfox lib-path` 查询已安装或已链接的 OTP 的[头文件和库目录](versions.md#头文件和库)。（#100）
+- Linux、macOS 和 Windows 的 CI 现在用 mise 2026.12.22 测试本次检出的插件，并核对 vfox 链接到的 mise 原生 OTP 安装目录。（#103）
+
 ## 1.2.11（2026-12-30）
 
 ### 安全修复
