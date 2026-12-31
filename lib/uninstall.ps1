@@ -14,7 +14,8 @@
 
 param([Parameter(Mandatory)][string]$Sdk)
 $ErrorActionPreference = 'Stop'
-$Sdk = [IO.Path]::GetFullPath($Sdk)
+# NSIS records the absolute path vfox supplied, including 8.3 components.
+# GetFullPath would expand those names and miss the registry entries.
 $root = [IO.Path]::Combine($Sdk, 'release')
 $exe = [IO.Path]::Combine($root, 'Uninstall.exe')
 foreach ($path in @([IO.Path]::GetDirectoryName($Sdk), $Sdk, $root, $exe)) {
@@ -86,8 +87,13 @@ foreach ($folder in $folders) {
             $path = [IO.Path]::Combine($dir, $name)
             if (![IO.File]::Exists($path)) { continue }
             $shell = New-Object -ComObject WScript.Shell
+            # The shell may return the long spelling of a shortcut target.
+            $expected = foreach ($target in $targets[$name]) {
+                $target
+                [IO.Path]::GetFullPath($target)
+            }
             if (([IO.File]::GetAttributes($path) -band [IO.FileAttributes]::ReparsePoint) -or
-                $shell.CreateShortcut($path).TargetPath -notin $targets[$name]) {
+                $shell.CreateShortcut($path).TargetPath -notin $expected) {
                 $shared = $true
             } else { $links[$path] = $dir }
         }
