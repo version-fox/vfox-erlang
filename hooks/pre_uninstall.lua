@@ -43,10 +43,15 @@ local function confirm_skip(main, request)
         error("Could not display the cleanup warning. Uninstall cancelled.", 0)
     end
 
-    -- Use the OS directory, not PATH or a project-provided SystemRoot. Neither
-    -- redirected stdin nor the SDK path goes into the command as input.
-    local system = [[\\?\GLOBALROOT\SystemRoot\System32\]]
-    local choice = system .. [[choice.exe /C NS /CS /T 20 /D N <\\.\CONIN$ >\\.\CONOUT$ 2>&1]]
+    -- Use the system device path, not PATH or a project-provided SystemRoot.
+    -- cmd.exe cannot launch choice through the extended \\?\ prefix.
+    local system = [[\\.\GLOBALROOT\SystemRoot\System32\]]
+    -- Redirection from CONIN$ gives choice a read-only handle. Keep the
+    -- console's read/write handle and reject redirected input with timeout.
+    local choice = system
+        .. [[timeout.exe /T 0 >nul 2>&1 || exit /b 1 & ]]
+        .. system
+        .. [[choice.exe /C NS /CS /T 20 /D N >\\.\CONOUT$ 2>&1]]
     local cmd = package.loaded["vfox.cmd"]
     local status
     if cmd and cmd.stream then

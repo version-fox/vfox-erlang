@@ -103,7 +103,7 @@ func TestWindowsOfficialInstaller(t *testing.T) {
 			defer lock.Close()
 		}
 		cmd := exec.CommandContext(t.Context(), os.Args[0], "-test.run=^TestConsoleUninstall$", "--",
-			bin, "erlang@"+newer, key)
+			bin, "erlang@"+newer, key, lockPath)
 		cmd.Dir, cmd.Env = sb.Work, sb.Env(restricted)
 		cmd.SysProcAttr = &syscall.SysProcAttr{CreationFlags: 0x10, HideWindow: true} // CREATE_NEW_CONSOLE
 		out, err := cmd.CombinedOutput()
@@ -112,11 +112,12 @@ func TestWindowsOfficialInstaller(t *testing.T) {
 		if key == "S" {
 			want = "Skipping Windows installer cleanup for erlang@" + newer
 		}
-		if (err == nil) != (key == "S" && lockPath == "") || !strings.Contains(string(out), want) {
+		if err != nil || !strings.Contains(string(out), want) {
 			t.Fatalf("unexpected uninstall result for %q with lock %q: %v", key, lockPath, err)
 		}
 		checkRegistration(t, root(newer), newer, true)
 	}
+	ask("pipe", "")
 	ask("N", "")
 	ask("s", "") // Invalid key: let choice time out.
 	ask("S", versionDir)

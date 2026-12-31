@@ -66,7 +66,7 @@ io.open = function(path)
     }
 end
 io.popen = function(command)
-    assert(command:find("CONIN$", 1, true) and command:find("CONOUT$", 1, true))
+    assert(command:find("timeout.exe /T 0", 1, true) and command:find("CONOUT$", 1, true))
     assert(command:find("/C NS /CS /T 20 /D N", 1, true) and not command:find("27.3", 1, true))
     return {
         close = function()

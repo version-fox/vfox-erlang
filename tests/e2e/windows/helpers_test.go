@@ -31,13 +31,13 @@ import (
 	"unsafe"
 )
 
-// TestConsoleUninstall runs only in a child with a private console. Pipe S to
-// stdin as a decoy, then answer the actual choice.exe prompt on the console.
+// TestConsoleUninstall runs only in a child with a private console. A pipe
+// must not authorize a skip even with a console attached.
 func TestConsoleUninstall(t *testing.T) {
-	if flag.NArg() != 3 {
+	if flag.NArg() != 4 {
 		return
 	}
-	bin, target, key := flag.Arg(0), flag.Arg(1), flag.Arg(2)
+	bin, target, key, lockPath := flag.Arg(0), flag.Arg(1), flag.Arg(2), flag.Arg(3)
 	kernel := syscall.NewLazyDLL("kernel32.dll")
 	var pid, count uint32
 	if n, _, _ := kernel.NewProc("GetConsoleProcessList").Call(uintptr(unsafe.Pointer(&pid)), 1); n != 1 || int(pid) != os.Getpid() {
@@ -57,8 +57,16 @@ func TestConsoleUninstall(t *testing.T) {
 	os.Unsetenv("GITHUB_ACTIONS")
 	t.Setenv("VFOX_ASK_SKIP_WINDOWS_CLEANUP", target)
 	cmd := exec.CommandContext(t.Context(), bin, "uninstall", target)
-	cmd.Stdin = strings.NewReader("S\r\n")
 	cmd.Stdout, cmd.Stderr = os.Stdout, os.Stderr
+	if key == "pipe" {
+		cmd.Stdin = strings.NewReader("S\r\n")
+		if err := cmd.Run(); err == nil {
+			t.Fatal("piped S confirmed the uninstall")
+		}
+		return
+	}
+	cmd.Stdin = input
+	start := time.Now()
 	if err := cmd.Start(); err != nil {
 		t.Fatal(err)
 	}
@@ -88,8 +96,12 @@ func TestConsoleUninstall(t *testing.T) {
 	if ok, _, err := write.Call(input.Fd(), uintptr(unsafe.Pointer(&event)), 1, uintptr(unsafe.Pointer(&count))); ok == 0 || count != 1 {
 		t.Fatal(err)
 	}
-	if err := cmd.Wait(); err != nil {
-		os.Exit(cmd.ProcessState.ExitCode())
+	// A missing prompt must fail the test even if vfox also reported cancellation.
+	if err := cmd.Wait(); (err == nil) != (key == "S" && lockPath == "") {
+		t.Fatalf("unexpected vfox exit: %v", err)
+	}
+	if key == "s" && time.Since(start) < 19*time.Second {
+		t.Fatal("lowercase s must not answer the prompt")
 	}
 }
 
