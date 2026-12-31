@@ -34,7 +34,7 @@ vfox list erlang               # linked versions are marked and show their path
 
 ## Where it looks
 
-For [mise](mise.md), the plugin looks under `installs/erlang` in the mise data directory. It uses `MISE_DATA_DIR` if set, otherwise `XDG_DATA_HOME/mise` if `XDG_DATA_HOME` is set, otherwise the platform default below. Run vfox with the same environment as mise.
+For [mise](mise.md), the plugin looks for `erlang` under the first configured installation directory: `MISE_INSTALLS_DIR`, `MISE_DATA_DIR/installs`, then `XDG_DATA_HOME/mise/installs`. Otherwise it uses the platform default below. A leading `~` expands to your home directory, or to `MISE_TILDE_HOME` if it is an absolute path. Run vfox with the same environment as mise.
 
 On Linux and macOS:
 

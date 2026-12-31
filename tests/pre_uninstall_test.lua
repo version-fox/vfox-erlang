@@ -13,7 +13,6 @@
 -- limitations under the License.
 
 local plugin = require("vfox.test").load({ os = "linux", arch = "amd64" })
-local utils = require("erlang_utils")
 -- Older releases allowed cmd metacharacters in the home directory.
 local sdk = [[C:\Users\A B!%TEMP%\版本\cache\erlang\v-27.3.4\erlang-27.3.4]]
 RUNTIME.pluginDirPath = [[D:\O'Brien!%TEMP%\plugin\erlang]]
@@ -21,12 +20,11 @@ local ctx = { main = { name = "erlang", path = sdk, version = "27.3.4" } }
 local target = "erlang@27.3.4"
 local env = { VFOX_ASK_SKIP_WINDOWS_CLEANUP = target }
 local state = { calls = 0, exit = 0, prompts = 0, choice = 2 }
-local files = {}
 os.getenv = function(name)
     return env[name]
 end
-utils.file_exists = function(path)
-    return files[path] == true
+io.open = function()
+    return nil, "Access is denied"
 end
 os.execute = function(command)
     state.calls = state.calls + 1
@@ -37,19 +35,18 @@ os.execute = function(command)
     return state.exit
 end
 
-files[sdk .. [[\release\Uninstall.exe]]] = true
 plugin:PreUninstall(ctx)
+assert(state.calls == 0, "Unix has no Windows installer")
 RUNTIME.osType = "windows"
-files[sdk .. [[\release\Uninstall.exe]]] = nil
-plugin:PreUninstall(ctx)
-assert(state.calls == 0, "no installer to clean up")
-files[sdk .. [[\release\Uninstall.exe]]] = true
 env.VFOX_ASK_SKIP_WINDOWS_CLEANUP = nil
 plugin:PreUninstall(ctx)
-assert(state.calls == 1, "check Windows installer ownership")
+assert(state.calls == 1, "an unreadable uninstaller still needs an ownership check")
 
 -- Even if a project requests the right version, only the console can approve.
 io.open = function(path)
+    if path == sdk .. [[\release\Uninstall.exe]] then
+        return nil, "Access is denied"
+    end
     assert(path:find("CONOUT$", 1, true))
     if state.noConsole then
         return nil

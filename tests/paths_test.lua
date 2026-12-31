@@ -20,35 +20,55 @@ if not plugin.Paths then
     plugin = PLUGIN
 end
 
-local dirs = {}
-utils.directory_exists = function(path)
-    return dirs[path] == true
+local entries = {}
+utils.file_exists = function(path)
+    return entries[path] == true
 end
 
-local function check(sdk, include, lib)
-    dirs = {}
+local function check(sdk, bin, include, lib, extra)
+    local exe = RUNTIME.osType == "windows" and "\\erl.exe" or "/erl"
+    entries = { [bin .. exe] = true }
     if include then
-        dirs[include] = true
+        entries[include] = true
     end
     if lib then
-        dirs[lib] = true
+        entries[lib] = true
     end
-    local result = plugin:Paths({ path = sdk })
+    for _, path in ipairs(extra or {}) do
+        entries[path] = true
+    end
+    local ctx = { path = sdk }
+    assert(plugin:EnvKeys(ctx)[1].value == bin, sdk .. ": unexpected bin directory")
+    local result = plugin:Paths(ctx)
     if not include and not lib then
-        assert(result == nil, "no development directories")
+        assert(result == nil, sdk .. ": no development directories")
         return
     end
     assert(result, sdk .. ": missing development paths")
-    assert(result.paths.include == include, sdk .. ": unexpected include directory")
-    assert(result.paths.lib == lib, sdk .. ": unexpected library directory")
+    assert(result.paths.include == include, sdk .. ": unexpected include directory " .. tostring(result.paths.include))
+    assert(result.paths.lib == lib, sdk .. ": unexpected library directory " .. tostring(result.paths.lib))
 end
 
-check("/src", "/src/release/lib/erlang/usr/include", "/src/release/lib/erlang/usr/lib")
-check("/bob", "/bob/usr/include", "/bob/usr/lib")
-check("/usr/local", "/usr/local/lib/erlang/usr/include", nil)
-check("/runtime", nil, nil)
+-- Only lib/erlang has an erl. An unrelated release/usr must not win, even if complete.
+check("/prefix", "/prefix/lib/erlang/bin", "/prefix/lib/erlang/usr/include", "/prefix/lib/erlang/usr/lib", {
+    "/prefix/release/usr/include",
+    "/prefix/release/usr/lib",
+})
+check("/runtime", "/runtime/lib/erlang/bin", nil, nil, { "/runtime/release/usr/include", "/runtime/release/usr/lib" })
+
+check("/src", "/src/release/bin", "/src/release/lib/erlang/usr/include", "/src/release/lib/erlang/usr/lib")
+check("/src", "/src/release/bin", "/src/release/lib/erlang/usr/include", nil, {
+    "/src/release/usr/lib",
+    "/src/lib/erlang/bin/erl",
+    "/src/lib/erlang/usr/lib",
+})
+check("/bob", "/bob/bin", "/bob/usr/include", "/bob/usr/lib", { "/bob/release/lib/erlang/usr/include" })
+check("/usr/local", "/usr/local/lib/erlang/bin", "/usr/local/lib/erlang/usr/include", nil, {
+    "/usr/local/bin/erl",
+    "/usr/local/usr/lib",
+})
 RUNTIME.osType = "darwin"
-check("/prebuilt", "/prebuilt/release/usr/include", "/prebuilt/release/usr/lib")
+check("/prebuilt", "/prebuilt/release/bin", "/prebuilt/release/usr/include", "/prebuilt/release/usr/lib")
 RUNTIME.osType = "windows"
-check([[C:\My SDK]], [[C:\My SDK\release\usr\include]], [[C:\My SDK\release\usr\lib]])
-check([[D:\OTP]], nil, [[D:\OTP\usr\lib]])
+check([[C:\My SDK]], [[C:\My SDK\release\bin]], [[C:\My SDK\release\usr\include]], [[C:\My SDK\release\usr\lib]])
+check([[D:\OTP]], [[D:\OTP\bin]], nil, [[D:\OTP\usr\lib]], { [[D:\OTP\release\usr\include]] })

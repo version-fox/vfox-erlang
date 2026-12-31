@@ -14,11 +14,14 @@
 
 local utils = require("erlang_utils")
 
--- Source builds put the launchers in release/bin but the development files
--- in release/lib/erlang/usr. Never combine headers and libraries from two roots.
 function PLUGIN:Paths(ctx)
-    local roots = utils.install_roots(ctx.path)
-    table.insert(roots, 1, utils.join(utils.join(roots[1], "lib"), "erlang"))
+    local selected = utils.find_install_root(ctx.path)
+    local roots = { selected }
+    -- Only release/bin has two layouts: source builds use release/lib/erlang/usr,
+    -- while macOS and Windows prebuilts use release/usr. Never mix the two.
+    if selected == utils.join(ctx.path, "release") then
+        table.insert(roots, 1, utils.join(utils.join(selected, "lib"), "erlang"))
+    end
     for _, root in ipairs(roots) do
         local usr = utils.join(root, "usr")
         local paths = {}

@@ -51,6 +51,25 @@ func TestWindowsOfficialInstaller(t *testing.T) {
 	common.AssertDocChunks(t, sb, version)
 	checkRegistration(t, root(version), version, true)
 
+	// Deny reads but allow deletion. A failed open must not look like a
+	// missing uninstaller, even when another version owns the shared keys.
+	t.Run("unreadable uninstaller", func(t *testing.T) {
+		path, err := syscall.UTF16PtrFromString(filepath.Join(root(version), "Uninstall.exe"))
+		if err != nil {
+			t.Fatal(err)
+		}
+		lock, err := syscall.CreateFile(path, syscall.GENERIC_READ, syscall.FILE_SHARE_DELETE, nil, syscall.OPEN_EXISTING, 0, 0)
+		if err != nil {
+			t.Fatal(err)
+		}
+		defer syscall.CloseHandle(lock)
+		out, err := common.VfoxOutput(sb, "uninstall", "erlang@"+version)
+		if err == nil || !strings.Contains(out, "Could not clean up") || !hasErlExe(root(version)) {
+			t.Fatalf("expected cleanup to stop before removing the SDK: %v\n%s", err, out)
+		}
+		checkRegistration(t, root(version), version, true)
+	})
+
 	// This copy owns the app key, but NSIS would also delete another install's
 	// shortcut by name. Only the two targets under the Unicode SDK should go.
 	t.Run("shared menu", func(t *testing.T) {
@@ -77,6 +96,36 @@ func TestWindowsOfficialInstaller(t *testing.T) {
 		for _, name := range owned {
 			if _, err := os.Stat(filepath.Join(menu, name)); !os.IsNotExist(err) {
 				t.Errorf("expected %s to be removed, got %v", name, err)
+			}
+		}
+	})
+
+	// The installer owns the app and shortcuts, but NSIS would delete these
+	// entire file types, including another editor and another OTP compiler.
+	t.Run("shared file associations", func(t *testing.T) {
+		common.InstallErlang(t, sb, newer)
+		checkRegistration(t, root(newer), newer, true)
+		entries := []struct{ key, name, value string }{
+			{`HKLM\Software\Classes\.erl\OpenWithProgids`, "OtherEditor", "Editor"},
+			{`HKLM\Software\Classes\ErlangSource\shell\compile\command`, "", filepath.Join(root(version), "bin", "erlc.exe")},
+			{`HKLM\Software\Classes\ErlangHeader\shell\open\command`, "", `C:\OtherEditor.exe`},
+		}
+		for _, entry := range entries {
+			args := []string{"add", entry.key, "/ve"}
+			if entry.name != "" {
+				args = []string{"add", entry.key, "/v", entry.name}
+			}
+			out, err := commandOutput("reg.exe", append(args, "/d", entry.value, "/f", "/reg:32")...)
+			if err != nil {
+				t.Fatalf("add test registration: %v\n%s", err, out)
+			}
+		}
+		common.VfoxWith(t, sb.Env(restricted), sb.Work, "uninstall", "erlang@"+newer)
+		checkRegistration(t, root(newer), newer, false)
+		for _, entry := range entries {
+			out, err := commandOutput("reg.exe", "query", entry.key, "/reg:32")
+			if err != nil || !strings.Contains(string(out), entry.value) {
+				t.Errorf("lost registration %s: %v\n%s", entry.key, err, out)
 			}
 		}
 	})

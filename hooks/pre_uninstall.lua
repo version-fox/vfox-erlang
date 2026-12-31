@@ -14,6 +14,10 @@
 
 local utils = require("erlang_utils")
 
+-- Avoid PATH and project-supplied SystemRoot. This device path also avoids
+-- quoting the executable differently for vfox's cmd /c and mise's cmd /s /c.
+local system = [[\\.\GLOBALROOT\SystemRoot\System32\]]
+
 -- Project settings can supply environment variables. The request selects an
 -- installation, but only a fresh keypress on its console can authorize a skip.
 local function confirm_skip(main, request)
@@ -43,9 +47,6 @@ local function confirm_skip(main, request)
         error("Could not display the cleanup warning. Uninstall cancelled.", 0)
     end
 
-    -- Use the system device path, not PATH or a project-provided SystemRoot.
-    -- cmd.exe cannot launch choice through the extended \\?\ prefix.
-    local system = [[\\.\GLOBALROOT\SystemRoot\System32\]]
     -- Redirection from CONIN$ gives choice a read-only handle. Keep the
     -- console's read/write handle and reject redirected input with timeout.
     local choice = system
@@ -73,23 +74,21 @@ function PLUGIN:PreUninstall(ctx)
     if not utils.is_windows() then
         return
     end
-    local sdk = ctx.main.path
-    if not utils.file_exists(utils.join(sdk, [[release\Uninstall.exe]])) then
-        return
-    end
     local request = os.getenv("VFOX_ASK_SKIP_WINDOWS_CLEANUP")
     if request then
         return confirm_skip(ctx.main, request)
     end
+    -- Only the script can distinguish a missing uninstaller from a failed open.
     local script = utils.join(RUNTIME.pluginDirPath, [[lib\uninstall.ps1]])
     -- Allow the bundled local script on Windows clients for this process only.
     -- Group Policy still takes precedence. Older installs can contain ! and %.
-    local cmd = [[""%SystemRoot%\System32\WindowsPowerShell\v1.0\powershell.exe" -NoProfile -NonInteractive ]]
+    local cmd = system
+        .. [[WindowsPowerShell\v1.0\powershell.exe -NoProfile -NonInteractive ]]
         .. [[-ExecutionPolicy RemoteSigned -Command "$ErrorActionPreference = 'Stop'; & ]]
         .. utils.powershell_path(script)
         .. " -Sdk "
-        .. utils.powershell_path(sdk)
-        .. '""'
+        .. utils.powershell_path(ctx.main.path)
+        .. '"'
     if os.execute(cmd) ~= 0 then
         error("Could not clean up the Erlang/OTP Windows installer. Check the error above and retry.", 0)
     end

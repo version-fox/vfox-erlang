@@ -201,6 +201,24 @@ check(#result == 1 and result[1].path == xdg_root, "XDG replaces ~/.local/share:
 result = detect_with("darwin", { XDG_DATA_HOME = xdg, MISE_DATA_DIR = custom .. "/" })
 check(#result == 1 and result[1].path == custom_root, "MISE_DATA_DIR wins even without HOME: " .. describe(result))
 
+-- mise itself expands a leading ~ component, without relying on a shell.
+local alt = "/home/test/alt/mise/installs/erlang"
+dirs[alt] = { alt .. "/29.1" }
+install(dirs[alt][1], "erl", "29.1", "29", "/")
+local env = { HOME = unix_env.HOME, MISE_INSTALLS_DIR = "", MISE_DATA_DIR = "~/alt/mise", XDG_DATA_HOME = xdg }
+result = detect_with("linux", env)
+check(#result == 1 and result[1].path == dirs[alt][1], "expand MISE_DATA_DIR: " .. describe(result))
+env.MISE_TILDE_HOME = "/data files"
+env.MISE_INSTALLS_DIR = "~/xdg/mise/installs"
+result = detect_with("linux", env)
+check(#result == 1 and result[1].path == xdg_root, "MISE_INSTALLS_DIR wins: " .. describe(result))
+env.MISE_INSTALLS_DIR, env.MISE_DATA_DIR, env.XDG_DATA_HOME = nil, nil, "~/xdg"
+result = detect_with("darwin", env)
+check(#result == 1 and result[1].path == xdg_root, "expand XDG_DATA_HOME: " .. describe(result))
+env.MISE_TILDE_HOME, env.XDG_DATA_HOME = "relative", "~/.local/share"
+result = detect_with("linux", env)
+check(#result == 1 and result[1].path == real, "ignore a relative MISE_TILDE_HOME")
+
 -- An upgrade can leave several releases in the same prefix. The active release
 -- is the second field of start_erl.data, including when switching back to an older one.
 reset()
@@ -275,6 +293,12 @@ result = detect_with("windows", win_env)
 check(#result == 1 and result[1].path == win_real, "Windows mise keeps the real directory: " .. describe(result))
 check(result[1].version == "28.1" and result[1].note == "installed by mise", "Windows mise version and note")
 
+local fallback = win_env.USERPROFILE .. [[\AppData\Local\mise\installs\erlang]]
+dirs[fallback] = { fallback .. [[\27.0]] }
+install(dirs[fallback][1], "erl.exe", "27.0", "27", "\\")
+result = detect_with("windows", { USERPROFILE = win_env.USERPROFILE })
+check(#result == 1 and result[1].path == dirs[fallback][1], "Windows falls back to USERPROFILE\\AppData\\Local")
+
 win_env.XDG_DATA_HOME = [[E:\Custom Data]]
 local win_xdg = win_env.XDG_DATA_HOME .. [[\mise\installs\erlang]]
 dirs[win_xdg] = { win_xdg .. [[\27.2]] }
@@ -296,6 +320,15 @@ local win_managed = [[D:\Users\Test\.VFOX\cache\erlang\28.1]]
 install(win_managed, "erl.exe", "28.1", "28", "\\")
 resolved[custom_alias] = win_managed
 check(#detect_with("windows", win_env) == 0, "a Windows junction cannot expose a vfox-managed install")
+
+win_env.MISE_TILDE_HOME = [[D:/Local Data]]
+win_env.MISE_INSTALLS_DIR = [[~\mise/installs]]
+result = detect_with("windows", win_env)
+check(#result == 1 and result[1].path == win_real, "Windows expands both separators and still resolves aliases")
+win_env.MISE_TILDE_HOME = [[D:relative]]
+win_env.MISE_INSTALLS_DIR = [[~/AppData\Local/mise/installs]]
+result = detect_with("windows", win_env)
+check(#result == 1 and result[1].path == dirs[fallback][1], "drive-relative tilde home is ignored")
 
 -- vfox 1.1.0 replaces io.popen on Windows with a handle that has read, write and close, but no
 -- lines method. list_children has to work with that handle, so these checks use a fake handle

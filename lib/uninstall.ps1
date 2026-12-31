@@ -19,8 +19,14 @@ $ErrorActionPreference = 'Stop'
 $root = [IO.Path]::Combine($Sdk, 'release')
 $exe = [IO.Path]::Combine($root, 'Uninstall.exe')
 foreach ($path in @([IO.Path]::GetDirectoryName($Sdk), $Sdk, $root, $exe)) {
-    if ([IO.File]::GetAttributes($path) -band [IO.FileAttributes]::ReparsePoint) { return }
+    try { $attributes = [IO.File]::GetAttributes($path) }
+    catch [IO.FileNotFoundException], [IO.DirectoryNotFoundException] { return }
+    if ($attributes -band [IO.FileAttributes]::ReparsePoint) {
+        throw "Refusing to clean up through a reparse point: $path"
+    }
 }
+# A read lock or access denial must stop removal before any registration changes.
+[IO.File]::OpenRead($exe).Dispose()
 
 # NSIS removes the shared app key from BOTH hives. Its versioned key uses the
 # emulator version, not the OTP release or the name vfox assigned to a copy.
@@ -120,34 +126,73 @@ foreach ($folder in $folders) {
     }
 }
 
+# NSIS recursively deletes both HKCR trees after checking only the extension
+# and icon. Allow that only if neither underlying hive has any extra entries.
+function Test-InstallerDefaults($hive, $defaults) {
+    foreach ($path in $defaults.Keys) {
+        $key = $hive.OpenSubKey($path)
+        if (!$key) { continue }
+        try {
+            foreach ($name in $key.GetValueNames()) {
+                if ($name -or $key.GetValueKind('') -ne 'String' -or
+                    $key.GetValue('') -notin $defaults[$path]) { return $false }
+            }
+            foreach ($child in $key.GetSubKeyNames()) {
+                if (!$defaults.Contains("$path\$child")) { return $false }
+            }
+        } finally { $key.Close() }
+    }
+    return $true
+}
+
+$types = @{
+    erl = @('ErlangSource', 'Erlang source file')
+    hrl = @('ErlangHeader', 'Erlang header file')
+    beam = @('ErlangBeam', 'Erlang beam code')
+}
+# OTP optionally registers Windows Write. Never trust a write.exe found on PATH.
+$write = foreach ($dir in 'System', 'SystemX86') {
+    '"' + [Environment]::GetFolderPath($dir) + '\write.exe" "%1"'
+}
+$cleanup = [ordered]@{}
+foreach ($ext in $types.Keys) {
+    $type, $title = $types[$ext]
+    $association = "Software\Classes\.$ext"
+    $class = "Software\Classes\$type"
+    $icon = "$root\usr\lib\icons\${ext}_icon.ico"
+    # Children precede their parents so empty keys can be pruned bottom up.
+    $defaults = [ordered]@{ "$class\DefaultIcon" = $icon }
+    if ($ext -eq 'erl') { $defaults["$class\shell\compile\command"] = '"' + $root + '\bin\erlc.exe" "%1"' }
+    $direct = @($defaults.Keys)
+    if ($ext -eq 'erl') { $defaults["$class\shell\compile"] = 'Compile' }
+    if ($ext -ne 'beam') {
+        $defaults["$class\shell\open\command"] = $write
+        $defaults["$class\shell\open"] = ''
+        $defaults["$class\shell"] = @('', 'Open')
+    }
+    $defaults[$class] = $title
+    $defaults[$association] = $type
+
+    $paths = $defaults.Keys
+    foreach ($hive in $hives) {
+        $binding = Get-Registration $hive $association ''
+        if ($null -eq $binding -and $null -eq (Get-Registration $hive $class '')) { continue }
+        if ($binding -ne $type -or (Get-Registration $hive "$class\DefaultIcon" '') -ne $icon -or
+            !(Test-InstallerDefaults $hive $defaults)) {
+            # Preserve shared bindings and verbs. Only the exact icon and
+            # compiler paths identify this installation independently.
+            $shared = $true
+            $paths = $direct
+            break
+        }
+    }
+    foreach ($path in $paths) { $cleanup[$path] = $defaults[$path] }
+}
+
 if ($erts.Count -and $ownsApp -and !$shared -and $folders.Count) {
-    # NSIS checks the class and DefaultIcon before removing file associations.
     # _?= runs it in place, so we wait for cleanup, not just its launcher.
     $process = Start-Process -FilePath $exe -ArgumentList "/S _?=$root" -Wait -PassThru
     if ($process.ExitCode -ne 0) { throw "Erlang/OTP uninstaller failed: $($process.ExitCode)" }
-} else {
-    # The app and file types can have different owners. Match both values
-    # the installer checks, in the same hive, not the merged HKCR view.
-    $types = @{ erl = 'ErlangSource'; hrl = 'ErlangHeader'; beam = 'ErlangBeam' }
-    foreach ($hive in $hives) {
-        foreach ($ext in $types.Keys) {
-            $association = "Software\Classes\.$ext"
-            $class = 'Software\Classes\' + $types[$ext]
-            if ((Get-Registration $hive $association '') -ne $types[$ext] -or
-                (Get-Registration $hive "$class\DefaultIcon" '') -ne "$root\usr\lib\icons\${ext}_icon.ico") { continue }
-            $compile = Get-Registration $hive "$class\shell\compile\command" ''
-            if ($null -ne $compile -and $compile -ne ('"' + $root + '\bin\erlc.exe" "%1"')) { continue }
-
-            # Keep OpenWith and any other programs' entries on the extension.
-            $key = $hive.OpenSubKey($association, $true)
-            try {
-                $key.DeleteValue('')
-                $empty = !$key.ValueCount -and !$key.SubKeyCount
-            } finally { $key.Close() }
-            if ($empty) { $hive.DeleteSubKey($association) }
-            $hive.DeleteSubKeyTree($class)
-        }
-    }
 }
 
 # For a shared install, clean only the exact records and links owned by this
@@ -159,6 +204,18 @@ foreach ($path in $links.Keys) {
     if (![IO.Directory]::GetFileSystemEntries($dir).Length) { [IO.Directory]::Delete($dir) }
 }
 foreach ($hive in $hives) {
+    foreach ($path in $cleanup.Keys) {
+        $value = Get-Registration $hive $path ''
+        if ($null -eq $value -or $value -notin $cleanup[$path]) { continue }
+        $key = $hive.OpenSubKey($path, $true)
+        try {
+            if ($value -and $key.GetValueKind('') -eq 'String' -and $key.GetValue('') -eq $value) {
+                $key.DeleteValue('')
+            }
+            $empty = !$key.ValueCount -and !$key.SubKeyCount
+        } finally { $key.Close() }
+        if ($empty) { $hive.DeleteSubKey($path) }
+    }
     if ((Get-Registration $hive $app 'UninstallString') -in $commands) { $hive.DeleteSubKey($app) }
     foreach ($install in $installs) {
         if ((Get-Registration $hive $install '') -eq $root) { $hive.DeleteSubKey($install) }

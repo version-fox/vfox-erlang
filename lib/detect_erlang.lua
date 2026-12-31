@@ -206,6 +206,48 @@ local function otp_root(dir)
     return nil, nil
 end
 
+--- Like mise's var_path, expand only a leading ~ path component, never shell syntax.
+local function mise_path(name)
+    local value = erlangUtils.get_config_from_env(name)
+    local windows = erlangUtils.is_windows()
+    if not value or (value ~= "~" and not value:match(windows and "^~[/\\]" or "^~/")) then
+        return value
+    end
+
+    -- Only an absolute MISE_TILDE_HOME overrides the user's home. mise folds
+    -- .. in that override, but keeps it in the path following the tilde.
+    local override = erlangUtils.get_config_from_env("MISE_TILDE_HOME") or ""
+    local base
+    if windows then
+        override = override:gsub("/", "\\")
+        base = override:match("^%a:\\") or override:match("^\\\\[^\\]+\\[^\\]+")
+    else
+        base = override:match("^/")
+    end
+    local component = windows and "[^/\\]+" or "[^/]+"
+    local parts = {}
+    if base then
+        for part in override:sub(#base + 1):gmatch(component) do
+            if part == ".." then
+                parts[#parts] = nil
+            elseif part ~= "." then
+                table.insert(parts, part)
+            end
+        end
+    else
+        base = erlangUtils.get_config_from_env(windows and "USERPROFILE" or "HOME")
+    end
+    for part in value:sub(2):gmatch(component) do
+        if part ~= "." then
+            table.insert(parts, part)
+        end
+    end
+    if not base or #parts == 0 then
+        return base
+    end
+    return erlangUtils.join(base, table.concat(parts, erlangUtils.path_sep()))
+end
+
 --- Candidate locations, each with mode: "self" (the path is one root or prefix), "children"
 --- (every child is one) or "matching" (children whose names start with one of prefixes).
 function detect.candidate_roots()
@@ -216,9 +258,10 @@ function detect.candidate_roots()
         end
     end
 
-    local data_home = erlangUtils.get_config_from_env("XDG_DATA_HOME")
+    local data_home = mise_path("XDG_DATA_HOME")
     if erlangUtils.is_windows() then
-        data_home = data_home or erlangUtils.get_config_from_env("LOCALAPPDATA")
+        local profile = erlangUtils.get_config_from_env("USERPROFILE")
+        data_home = data_home or mise_path("LOCALAPPDATA") or (profile and under(profile, "AppData", "Local"))
         local programfiles = os.getenv("ProgramFiles") or "C:\\Program Files"
         local programfiles_x86 = os.getenv("ProgramFiles(x86)")
         local prefixes = { "erlang otp", "erl" }
@@ -241,9 +284,10 @@ function detect.candidate_roots()
         end
     end
 
-    local mise = erlangUtils.get_config_from_env("MISE_DATA_DIR") or (data_home and under(data_home, "mise"))
-    if mise then
-        add(under(mise, "installs", "erlang"), "installed by mise", "children")
+    local data = mise_path("MISE_DATA_DIR") or (data_home and under(data_home, "mise"))
+    local installs = mise_path("MISE_INSTALLS_DIR") or (data and under(data, "installs"))
+    if installs then
+        add(under(installs, "erlang"), "installed by mise", "children")
     end
     return roots
 end

@@ -47,7 +47,7 @@ vfox link --detect erlang -y
 vfox info --json erlang@28.1
 ```
 
-检查 `origin` 是否为 `linked`，以及 `target` 是否为 `mise where` 所指的实际目录，而不是 `28` 或 `latest`。如果设置了 `MISE_DATA_DIR` 或 `XDG_DATA_HOME`，运行 vfox 时请保留相同的设置。
+检查 `origin` 是否为 `linked`，以及 `target` 是否为 `mise where` 所指的实际目录，而不是 `28` 或 `latest`。如果[自定义了 mise 安装目录](link.md#扫描的位置)，运行 vfox 时请保留相同的环境变量设置。
 
 ## 构建参数
 

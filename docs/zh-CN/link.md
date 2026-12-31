@@ -34,7 +34,7 @@ vfox list erlang               # 链接的版本会被标记，并显示路径
 
 ## 扫描的位置
 
-对于 [mise](mise.md)，插件扫描其数据目录下的 `installs/erlang`。数据目录优先使用 `MISE_DATA_DIR`，未设置时使用 `XDG_DATA_HOME` 下的 `mise`，两者都未设置时使用下表中的平台默认目录。运行 vfox 时请保持与 mise 相同的环境变量设置。
+检测 [mise](mise.md) 时，插件依次取 `MISE_INSTALLS_DIR`、`MISE_DATA_DIR/installs`、`XDG_DATA_HOME/mise/installs` 中第一个已配置的目录，在其中查找 `erlang`。都未设置时使用下表中的平台默认目录。路径开头的 `~` 会展开为用户主目录；如果 `MISE_TILDE_HOME` 是绝对路径，则展开为该路径。运行 vfox 时请保持与 mise 相同的环境变量设置。
 
 Linux 和 macOS：
 

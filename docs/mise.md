@@ -47,7 +47,7 @@ vfox link --detect erlang -y
 vfox info --json erlang@28.1
 ```
 
-Check that `origin` is `linked` and `target` is the physical directory reported by `mise where`, not `28` or `latest`. If you set `MISE_DATA_DIR` or `XDG_DATA_HOME`, keep it set when running vfox.
+Check that `origin` is `linked` and `target` is the physical directory reported by `mise where`, not `28` or `latest`. If you [customize mise's installation directory](link.md#where-it-looks), keep the same environment variables when running vfox.
 
 ## Build options
 

@@ -233,20 +233,22 @@ function erlang_utils.install_roots(root)
     }
 end
 
---- Returns the bin directory of an Erlang/OTP root. Source builds of this plugin keep bin
---- under release/, prebuilt and linked installs keep it at the root, and some prefixes keep
---- the root under lib/erlang. Prefer the dedicated directory to a shared
---- prefix's bin, which may also contain a link to erl and unrelated commands.
-function erlang_utils.find_bin_dir(root)
+--- Select the same installation for EnvKeys and Paths by looking for the erl launcher.
+--- Prefer lib/erlang to a shared prefix's bin, which may also contain unrelated commands.
+function erlang_utils.find_install_root(root)
     local exe = erlang_utils.is_windows() and "erl.exe" or "erl"
     local roots = erlang_utils.install_roots(root)
     for _, candidate in ipairs(roots) do
         local dir = erlang_utils.join(candidate, "bin")
         if erlang_utils.file_exists(erlang_utils.join(dir, exe)) then
-            return dir
+            return candidate
         end
     end
-    return erlang_utils.join(roots[1], "bin")
+    return roots[1]
+end
+
+function erlang_utils.find_bin_dir(root)
+    return erlang_utils.join(erlang_utils.find_install_root(root), "bin")
 end
 
 --- Splits a release name such as OTP-29.1.2, 29.1.2 or OTP-29.0-rc3 into its numbers. A release
