@@ -58,6 +58,18 @@ The bundled cleanup script uses `RemoteSigned` for that PowerShell process only.
 
 If cleanup fails, close running Erlang programs and terminals using the directory, then retry with the permissions used to install. If the uninstaller already removed `erts-*`, the retry checks for matching leftovers without running the uninstaller again. Uninstalling a linked version only removes the link.
 
+### Skip cleanup for one installation
+
+If Windows still blocks cleanup, you can ask to remove the SDK directory **including its uninstaller** without running the cleanup script. Windows may keep broken uninstall entries, shortcuts and file associations. Do not delete shared registry keys by hand.
+
+First check that your plugin supports this prompt. Older versions can ignore the variable and uninstall normally. Use the full name from `vfox list erlang` in both places (`erlang@workcopy` for `--as workcopy`). Run one target at a time in a child process so the request expires with the command:
+
+```bat
+cmd.exe /d /c "set VFOX_ASK_SKIP_WINDOWS_CLEANUP=erlang@25.3.2.12&&vfox uninstall erlang@25.3.2.12"
+```
+
+Check the target and directory shown in the console. Press uppercase `S` within 20 seconds to skip cleanup, or `N` to cancel. A timeout, a mismatched name, CI or no console cancels the uninstall. Piping `S` cannot confirm it. If vfox cannot remove the directory, it still reports the error. A retry needs fresh confirmation.
+
 ## When it fails
 
 If the installer step fails, see [troubleshooting.md](troubleshooting.md).

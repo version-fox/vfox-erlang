@@ -13,6 +13,7 @@
 
 ### 新增
 
+- 可以用 `VFOX_ASK_SKIP_WINDOWS_CLEANUP` 请求[在控制台确认](windows.md#只为一份安装跳过清理)，删除指定的 OTP 安装并跳过 Windows 记录清理。
 - 使用 vfox 1.1.1 或更高版本时，可以通过 `vfox include-path` 和 `vfox lib-path` 查询已安装或已链接的 OTP 的[头文件和库目录](versions.md#头文件和库)。（#100）
 - Linux、macOS 和 Windows 的 CI 现在用 mise 2026.12.22 测试本次检出的插件，并核对 vfox 链接到的 mise 原生 OTP 安装目录。（#103）
 

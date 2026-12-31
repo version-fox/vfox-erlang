@@ -18,8 +18,10 @@ package windows
 
 import (
 	"os"
+	"os/exec"
 	"path/filepath"
 	"strings"
+	"syscall"
 	"testing"
 
 	"github.com/version-fox/vfox-erlang/tests/e2e/common"
@@ -83,6 +85,48 @@ func TestWindowsOfficialInstaller(t *testing.T) {
 	// the first must still clear its own ERTS entry and Start menu shortcut.
 	common.InstallErlang(t, sb, newer)
 	checkRegistration(t, root(newer), newer, true)
+
+	// Give each attempt its own console. Even after an explicit skip, vfox
+	// must report a locked version directory and require fresh confirmation.
+	bin, err := common.VfoxBinary()
+	if err != nil {
+		t.Fatal(err)
+	}
+	versionDir := filepath.Dir(filepath.Dir(root(newer)))
+	ask := func(key, lockPath string) {
+		t.Helper()
+		if lockPath != "" {
+			lock, err := os.Open(lockPath)
+			if err != nil {
+				t.Fatal(err)
+			}
+			defer lock.Close()
+		}
+		cmd := exec.CommandContext(t.Context(), os.Args[0], "-test.run=^TestConsoleUninstall$", "--",
+			bin, "erlang@"+newer, key)
+		cmd.Dir, cmd.Env = sb.Work, sb.Env(restricted)
+		cmd.SysProcAttr = &syscall.SysProcAttr{CreationFlags: 0x10, HideWindow: true} // CREATE_NEW_CONSOLE
+		out, err := cmd.CombinedOutput()
+		t.Logf("console %s: %s", key, out)
+		want := "was not confirmed"
+		if key == "S" {
+			want = "Skipping Windows installer cleanup for erlang@" + newer
+		}
+		if (err == nil) != (key == "S" && lockPath == "") || !strings.Contains(string(out), want) {
+			t.Fatalf("unexpected uninstall result for %q with lock %q: %v", key, lockPath, err)
+		}
+		checkRegistration(t, root(newer), newer, true)
+	}
+	ask("N", "")
+	ask("s", "") // Invalid key: let choice time out.
+	ask("S", versionDir)
+	ask("S", "")
+	if _, err := os.Stat(versionDir); !os.IsNotExist(err) {
+		t.Fatalf("version directory survived confirmed skip: %v", err)
+	}
+	common.AssertOTPRelease(t, sb, version)
+	// Reinstall so the ordinary uninstall below cleans the records left behind.
+	common.InstallErlang(t, sb, newer)
 	common.VfoxWith(t, sb.Env(restricted), sb.Work, "uninstall", "erlang@"+version)
 	checkRegistration(t, root(version), version, false)
 	checkRegistration(t, root(newer), newer, true)

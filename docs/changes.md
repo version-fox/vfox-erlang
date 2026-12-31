@@ -13,6 +13,7 @@ What changed in each release, as a user notices it. For published versions, the 
 
 ### Added
 
+- `VFOX_ASK_SKIP_WINDOWS_CLEANUP` requests [console confirmation](windows.md#skip-cleanup-for-one-installation) to remove one OTP installation without cleaning up its Windows records.
 - With vfox 1.1.1 or later, `vfox include-path` and `vfox lib-path` report the [header and library directories](versions.md#headers-and-libraries) of an installed or linked OTP. (#100)
 - Linux, macOS and Windows CI now tests the checked-out plugin with mise 2026.12.22 and checks where vfox links mise's own OTP installation. (#103)
 

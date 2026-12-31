@@ -15,7 +15,7 @@ vfox 会调用 `hooks/` 中的钩子：
 | `PostInstall` | `hooks/post_install.lua` | 处理下载的内容。Windows 运行安装器；Linux 预编译包运行 OTP 自带的 `Install` 脚本；macOS 预编译包的文件被移入 `release/`；源码构建会先检查安装路径：路径中含有空格、制表符、换行符、单引号、双引号、美元符号或反引号时拒绝安装。PreInstall 已在下载前检查过该路径，这里是第二次检查。否则依次配置、构建、安装，并构建、安装文档块。 |
 | `EnvKeys` | `hooks/env_keys.lua` | 把 `PATH` 设为 `release/bin`、`lib/erlang/bin` 和 `bin` 中第一个包含 `erl`（Windows 上为 `erl.exe`）的目录。目录是通过查找可执行文件找到的，所以源码构建、预编译安装和链接的安装都能工作。 |
 | `Paths` | `hooks/paths.lua` | 返回同一份 OTP 安装中实际存在的 `usr/include` 和 `usr/lib` 目录。源码安装的这两个目录位于 `release/lib/erlang` 下。 |
-| `PreUninstall` | `hooks/pre_uninstall.lua` | 在 Windows 上调用 `lib/uninstall.ps1` 核对归属并清理[安装器记录](windows.md#卸载)。出错时停止卸载。vfox 会为链接的版本跳过此钩子。 |
+| `PreUninstall` | `hooks/pre_uninstall.lua` | 在 Windows 上调用 `lib/uninstall.ps1` 核对归属并清理[安装器记录](windows.md#卸载)。仅当安装名完全匹配且用户在控制台确认时跳过脚本。取消或出错时停止卸载。vfox 会为链接的版本跳过此钩子。 |
 | `PreUse` | `hooks/pre_use.lua` | 先匹配已安装的完整名称，再尝试带或不带 `OTP-` 的另一种写法。都未命中时返回 `nil`，由 vfox 处理前缀匹配和 `exec` 自动安装。 |
 | `Detect` | `hooks/detect.lua` | 扫描 [链接已安装的 Erlang/OTP](link.md) 中列出的位置，为 `vfox link --detect` 找出已有的安装。扫描代码在 `lib/detect_erlang.lua` 中。 |
 
