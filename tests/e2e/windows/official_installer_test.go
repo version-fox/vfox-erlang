@@ -25,15 +25,17 @@ import (
 	"github.com/version-fox/vfox-erlang/tests/e2e/common"
 )
 
-// TestWindowsOfficialInstaller installs Erlang/OTP through the plugin and checks the
-// runtime and the shared Windows registrations across two installs and removals.
+// TestWindowsOfficialInstaller installs Erlang/OTP through the plugin and checks
+// the runtime and shared Windows registrations across installs and removals.
 func TestWindowsOfficialInstaller(t *testing.T) {
 	if testing.Short() {
 		t.Skip("the installer download is large; run without -short")
 	}
 	const version, newer = "25.3.2.12", "28.1"
+	const restricted = "PSExecutionPolicyPreference=Restricted"
+	plugin := common.PluginZip(t, t.TempDir())
 	sb := common.NewSandbox(t)
-	common.AddPlugin(t, sb, common.PluginZip(t, t.TempDir()), "erlang")
+	common.AddPlugin(t, sb, plugin, "erlang")
 	root := func(v string) string {
 		return filepath.Join(sb.VfoxHome, "cache", "erlang", "v-"+v, "erlang-"+v, "release")
 	}
@@ -47,16 +49,69 @@ func TestWindowsOfficialInstaller(t *testing.T) {
 	common.AssertDocChunks(t, sb, version)
 	checkRegistration(t, root(version), version, true)
 
-	// The second install takes over the shared app key and file types. Removing
+	// This copy owns the app key, but NSIS would also delete another install's
+	// shortcut by name. Only the two targets under the Unicode SDK should go.
+	t.Run("shared menu", func(t *testing.T) {
+		other := common.NewSandbox(t)
+		other.VfoxHome = filepath.Join(other.Root, "uni-版本")
+		common.AddPlugin(t, other, plugin, "erlang")
+		common.InstallErlang(t, other, newer)
+		menu := startMenuDir(newer)
+		owned := []string{"Erlang.lnk", "Erlang Documentation.lnk"}
+		for _, name := range owned {
+			if _, err := os.Stat(filepath.Join(menu, name)); err != nil {
+				t.Fatal(err)
+			}
+		}
+		foreign := filepath.Join(menu, "Uninstall.lnk")
+		if err := os.Link(filepath.Join(startMenuDir(version), "Erlang.lnk"), foreign); err != nil {
+			t.Fatal(err)
+		}
+		defer os.Remove(foreign)
+		common.VfoxWith(t, other.Env(restricted), other.Work, "uninstall", "erlang@"+newer)
+		if _, err := os.Stat(foreign); err != nil {
+			t.Errorf("another installation's shortcut disappeared: %v", err)
+		}
+		for _, name := range owned {
+			if _, err := os.Stat(filepath.Join(menu, name)); !os.IsNotExist(err) {
+				t.Errorf("expected %s to be removed, got %v", name, err)
+			}
+		}
+	})
+
+	// The newer install takes over the shared app key and file types. Removing
 	// the first must still clear its own ERTS entry and Start menu shortcut.
 	common.InstallErlang(t, sb, newer)
 	checkRegistration(t, root(newer), newer, true)
-	common.Vfox(t, sb, "uninstall", "erlang@"+version)
+	common.VfoxWith(t, sb.Env(restricted), sb.Work, "uninstall", "erlang@"+version)
 	checkRegistration(t, root(version), version, false)
 	checkRegistration(t, root(newer), newer, true)
 	common.AssertOTPRelease(t, sb, newer)
-	common.Vfox(t, sb, "uninstall", "erlang@"+newer)
+
+	// Hold the version directory open so NSIS can finish but vfox cannot
+	// rename it. A retry must work even though erts-* is now gone.
+	locked, err := os.Open(filepath.Dir(filepath.Dir(root(newer))))
+	if err != nil {
+		t.Fatal(err)
+	}
+	out, err := common.VfoxOutput(sb, "uninstall", "erlang@"+newer)
+	locked.Close()
+	if err == nil {
+		t.Fatalf("expected the open directory to block removal:\n%s", out)
+	}
+	if dirs, err := filepath.Glob(filepath.Join(root(newer), "erts-*")); err != nil || len(dirs) != 0 {
+		t.Fatalf("NSIS did not remove ERTS: %v %v\n%s", dirs, err, out)
+	}
+	if _, err := os.Stat(filepath.Join(root(newer), "Uninstall.exe")); err != nil {
+		t.Fatal(err)
+	}
+	common.VfoxWith(t, sb.Env(restricted), sb.Work, "uninstall", "erlang@"+newer)
 	checkRegistration(t, root(newer), newer, false)
+}
+
+func startMenuDir(version string) string {
+	return filepath.Join(os.Getenv("ProgramData"), `Microsoft\Windows\Start Menu\Programs`,
+		"Erlang OTP "+common.OTPMajor(version)+" (x64)")
 }
 
 func checkRegistration(t *testing.T, root, version string, present bool) {
@@ -74,8 +129,7 @@ func checkRegistration(t *testing.T, root, version string, present bool) {
 			t.Errorf("%s: expected reference to %s = %t, got %v\n%s", key, root, present, err, out)
 		}
 	}
-	link := filepath.Join(os.Getenv("ProgramData"), `Microsoft\Windows\Start Menu\Programs`,
-		"Erlang OTP "+common.OTPMajor(version)+" (x64)", "Erlang.lnk")
+	link := filepath.Join(startMenuDir(version), "Erlang.lnk")
 	if _, err := os.Stat(link); (present && err != nil) || (!present && !os.IsNotExist(err)) {
 		t.Errorf("%s: expected shortcut present = %t, got %v", link, present, err)
 	}

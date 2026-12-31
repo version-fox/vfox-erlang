@@ -170,6 +170,16 @@ function erlang_utils.shell_quote(value)
     return "'" .. string.gsub(value, "'", "'\\''") .. "'"
 end
 
+--- cmd.exe can expand variables inside quotes. Rebuild a path from its UTF-8
+--- bytes in PowerShell so neither shell interprets characters in the path.
+function erlang_utils.powershell_path(path)
+    local bytes = {}
+    for i = 1, #path do
+        bytes[i] = path:byte(i)
+    end
+    return "([Text.Encoding]::UTF8.GetString([byte[]](" .. table.concat(bytes, ",") .. ")))"
+end
+
 --- Returns true when the path can be opened for reading.
 function erlang_utils.file_exists(path)
     local file = io.open(path, "r")

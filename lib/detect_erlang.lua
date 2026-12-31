@@ -57,18 +57,12 @@ function detect.is_runnable(path)
     return os.execute("test -x " .. erlangUtils.shell_quote(path)) == 0
 end
 
--- io.popen goes through cmd.exe, which expands %variables% even inside quotes. Pass the
--- path as UTF-8 bytes, never as part of either shell's syntax, and read UTF-8 back.
+-- Pass paths as data and read UTF-8 back, regardless of the console code page.
 local function windows_command(path, script)
-    local bytes = {}
-    for i = 1, #path do
-        bytes[i] = path:byte(i)
-    end
     return [[""%SystemRoot%\System32\WindowsPowerShell\v1.0\powershell.exe" -NoProfile -NonInteractive -Command "]]
-        .. "$ErrorActionPreference = 'Stop'; [Console]::OutputEncoding = [Text.UTF8Encoding]::new($false); "
-        .. "$p = [Text.Encoding]::UTF8.GetString([byte[]]("
-        .. table.concat(bytes, ",")
-        .. ")); "
+        .. "$ErrorActionPreference = 'Stop'; [Console]::OutputEncoding = [Text.UTF8Encoding]::new($false); $p = "
+        .. erlangUtils.powershell_path(path)
+        .. "; "
         .. script:gsub("\n", " ")
         .. '" 2>nul"'
 end

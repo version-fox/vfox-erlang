@@ -24,16 +24,32 @@ foreach ($path in @([IO.Path]::GetDirectoryName($Sdk), $Sdk, $root, $exe)) {
 
 # NSIS removes the shared app key from BOTH hives. Its versioned key uses the
 # emulator version, not the OTP release or the name vfox assigned to a copy.
-$erts = @(Get-ChildItem -LiteralPath $root -Directory -Filter 'erts-*')
-if ($erts.Count -ne 1 -or $erts[0].Name -notmatch '^erts-(\d+(?:\.\d+)*)$') {
-    throw "Cannot identify the ERTS version under $root"
-}
-$install = 'Software\Ericsson\Erlang\' + $Matches[1]
+$base = 'Software\Ericsson\Erlang'
 $app = 'Software\Microsoft\Windows\CurrentVersion\Uninstall\Erlang OTP'
 $commands = @($exe, ('"' + $exe + '"'))
 $hives = foreach ($name in 'LocalMachine', 'CurrentUser') {
     [Microsoft.Win32.RegistryKey]::OpenBaseKey($name, 'Registry32')
 }
+$erts = @(Get-ChildItem -LiteralPath $root -Directory -Filter 'erts-*')
+$installs = if ($erts.Count) {
+    if ($erts.Count -ne 1 -or $erts[0].Name -notmatch '^erts-(\d+(?:\.\d+)*)$') {
+        throw "Cannot identify the ERTS version under $root"
+    }
+    "$base\$($Matches[1])"
+} else {
+    # NSIS can finish before vfox can rename the version directory. On retry
+    # only look for leftover numeric ERTS keys pointing at this exact release.
+    foreach ($hive in $hives) {
+        $key = $hive.OpenSubKey($base)
+        if (!$key) { continue }
+        try {
+            foreach ($version in $key.GetSubKeyNames()) {
+                if ($version -match '^\d+(?:\.\d+)*$') { "$base\$version" }
+            }
+        } finally { $key.Close() }
+    }
+}
+
 function Get-Registration($hive, $path, $name) {
     $key = $hive.OpenSubKey($path)
     if ($key) {
@@ -54,10 +70,12 @@ foreach ($hive in $hives) {
     if ($command -in $commands) { $ownsApp = $true }
     elseif ($null -ne $command) { $shared = $true }
 
-    $owner = Get-Registration $hive $install ''
-    if ($owner -eq $root) {
-        $folders += Get-Registration $hive $install 'Start Menu Folder'
-    } elseif ($null -ne $owner) { $shared = $true }
+    foreach ($install in $installs) {
+        $owner = Get-Registration $hive $install ''
+        if ($owner -eq $root) {
+            $folders += Get-Registration $hive $install 'Start Menu Folder'
+        } elseif ($null -ne $owner) { $shared = $true }
+    }
 }
 
 # Different patches of one OTP release can share a Start menu folder. NSIS
@@ -83,24 +101,26 @@ foreach ($folder in $folders) {
             $shared = $true
             continue
         }
+        # Shell.Application preserves Unicode paths outside the ANSI code page.
+        $shell = New-Object -ComObject Shell.Application
+        $menu = $shell.NameSpace($dir)
         foreach ($name in $targets.Keys) {
             $path = [IO.Path]::Combine($dir, $name)
             if (![IO.File]::Exists($path)) { continue }
-            $shell = New-Object -ComObject WScript.Shell
             # The shell may return the long spelling of a shortcut target.
             $expected = foreach ($target in $targets[$name]) {
                 $target
                 [IO.Path]::GetFullPath($target)
             }
-            if (([IO.File]::GetAttributes($path) -band [IO.FileAttributes]::ReparsePoint) -or
-                $shell.CreateShortcut($path).TargetPath -notin $expected) {
+            if (!$menu -or ([IO.File]::GetAttributes($path) -band [IO.FileAttributes]::ReparsePoint) -or
+                $menu.ParseName($name).GetLink.Path -notin $expected) {
                 $shared = $true
             } else { $links[$path] = $dir }
         }
     }
 }
 
-if ($ownsApp -and !$shared -and $folders.Count) {
+if ($erts.Count -and $ownsApp -and !$shared -and $folders.Count) {
     # NSIS checks the class and DefaultIcon before removing file associations.
     # _?= runs it in place, so we wait for cleanup, not just its launcher.
     $process = Start-Process -FilePath $exe -ArgumentList "/S _?=$root" -Wait -PassThru
@@ -140,5 +160,7 @@ foreach ($path in $links.Keys) {
 }
 foreach ($hive in $hives) {
     if ((Get-Registration $hive $app 'UninstallString') -in $commands) { $hive.DeleteSubKey($app) }
-    if ((Get-Registration $hive $install '') -eq $root) { $hive.DeleteSubKey($install) }
+    foreach ($install in $installs) {
+        if ((Get-Registration $hive $install '') -eq $root) { $hive.DeleteSubKey($install) }
+    }
 }

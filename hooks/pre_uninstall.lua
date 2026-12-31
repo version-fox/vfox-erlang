@@ -25,15 +25,14 @@ function PLUGIN:PreUninstall(ctx)
         return
     end
     local script = utils.join(RUNTIME.pluginDirPath, [[lib\uninstall.ps1]])
-    -- cmd.exe expands environment variables even inside quoted arguments.
-    if sdk:find('[%c"%%!]') or script:find('[%c"%%!]') then
-        error("Unsafe Windows uninstall path: check VFOX_HOME and storage.sdkPath.", 0)
-    end
-    local cmd = [[""%SystemRoot%\System32\WindowsPowerShell\v1.0\powershell.exe" -NoProfile -NonInteractive -File ]]
-        .. utils.shell_quote(script)
-        .. " "
-        .. utils.shell_quote(sdk)
-        .. '"'
+    -- Allow the bundled local script on Windows clients for this process only.
+    -- Group Policy still takes precedence. Older installs can contain ! and %.
+    local cmd = [[""%SystemRoot%\System32\WindowsPowerShell\v1.0\powershell.exe" -NoProfile -NonInteractive ]]
+        .. [[-ExecutionPolicy RemoteSigned -Command "$ErrorActionPreference = 'Stop'; & ]]
+        .. utils.powershell_path(script)
+        .. " -Sdk "
+        .. utils.powershell_path(sdk)
+        .. '""'
     if os.execute(cmd) ~= 0 then
         error("Could not clean up the Erlang/OTP Windows installer. Check the error above and retry.", 0)
     end

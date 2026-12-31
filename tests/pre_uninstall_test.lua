@@ -14,7 +14,9 @@
 
 local plugin = require("vfox.test").load({ os = "linux", arch = "amd64" })
 local utils = require("erlang_utils")
-local sdk = [[C:\Users\A B\cache\erlang\v-27.3.4\erlang-27.3.4]]
+-- Older releases allowed cmd metacharacters in the home directory.
+local sdk = [[C:\Users\A B!%TEMP%\版本\cache\erlang\v-27.3.4\erlang-27.3.4]]
+RUNTIME.pluginDirPath = [[D:\O'Brien!%TEMP%\plugin\erlang]]
 local ctx = { main = { path = sdk, version = "27.3.4" } }
 local state = { calls = 0, exit = 0 }
 local files = {}
@@ -23,7 +25,10 @@ utils.file_exists = function(path)
 end
 os.execute = function(command)
     state.calls = state.calls + 1
-    assert(command:find('"' .. sdk .. '"', 1, true), "SDK must be one literal argument: " .. command)
+    assert(not command:find("%TEMP%", 1, true) and not command:find("!"), "cmd.exe must not expand paths")
+    for _, path in ipairs({ RUNTIME.pluginDirPath .. [[\lib\uninstall.ps1]], sdk }) do
+        assert(command:find(table.concat({ path:byte(1, -1) }, ","), 1, true), "missing literal path: " .. path)
+    end
     return state.exit
 end
 
@@ -39,7 +44,3 @@ assert(state.calls == 1, "check Windows installer ownership")
 
 state.exit = 1
 assert(not pcall(plugin.PreUninstall, plugin, ctx), "do not remove the SDK after cleanup failed")
-local unsafe = [[C:\%TEMP%\v-27.3.4\erlang-27.3.4]]
-files[unsafe .. [[\release\Uninstall.exe]]] = true
-ctx.main.path = unsafe
-assert(not pcall(plugin.PreUninstall, plugin, ctx) and state.calls == 2, "cmd.exe must not expand a path")

@@ -61,6 +61,8 @@ cd tests/e2e
 go test -v -timeout 90m -run TestWindows ./windows
 ```
 
+x64 套件还会卸载装在中文路径下、与其他版本共用开始菜单文件夹的 OTP。测试只在子进程中设置 `Restricted`，并检查另一个版本的快捷方式仍然存在。另一个用例会占用版本目录，等卸载器删除 `erts-*` 后再释放目录并重试卸载。
+
 在 Windows arm64 机器上，设置 `E2E_REQUIRE_ARM64=1` 后运行 arm64 测试：
 
 ```pwsh

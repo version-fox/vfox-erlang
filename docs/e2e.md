@@ -61,6 +61,8 @@ cd tests/e2e
 go test -v -timeout 90m -run TestWindows ./windows
 ```
 
+The x64 suite also uninstalls OTP from a Unicode path with a shared Start menu folder. It sets `Restricted` only in the child process and checks that another copy's shortcut survives. A separate check holds the version directory open until the installer has removed `erts-*`, then closes it and retries the uninstall.
+
 On a Windows arm64 machine, run the arm64 tests with `E2E_REQUIRE_ARM64=1`:
 
 ```pwsh

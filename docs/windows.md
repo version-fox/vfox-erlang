@@ -54,7 +54,9 @@ If Erlang/OTP was installed with the official installer outside vfox, `vfox link
 
 For an installation managed by vfox, `vfox uninstall erlang@25.3.2.12` uses Windows PowerShell to check the registry and Start menu shortcuts. If this copy owns the installer entries, vfox runs its `release\Uninstall.exe` silently and waits for it to finish. If another copy shares the entries, the plugin removes only the registry entries, file associations and shortcuts it can match to this installation. It never runs a command from the registry.
 
-If cleanup fails, vfox stops before removing the version directory. Close running Erlang programs, check the error and retry with the permissions used to install. Uninstalling a linked version only removes the link.
+The bundled cleanup script uses `RemoteSigned` for that PowerShell process only. It does not change system settings or override Group Policy. The script also handles older installations whose paths contain `!` or `%`.
+
+If cleanup fails, close running Erlang programs and terminals using the directory, then retry with the permissions used to install. If the uninstaller already removed `erts-*`, the retry checks for matching leftovers without running the uninstaller again. Uninstalling a linked version only removes the link.
 
 ## When it fails
 
