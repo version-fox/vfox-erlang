@@ -74,7 +74,7 @@ func TestWindowsOfficialInstaller(t *testing.T) {
 	// shortcut by name. Only the two targets under the Unicode SDK should go.
 	t.Run("shared menu", func(t *testing.T) {
 		other := common.NewSandbox(t)
-		other.VfoxHome = filepath.Join(other.Root, "uni-版本")
+		other.VfoxHome = filepath.Join(other.Root, "版本 (x86)")
 		common.AddPlugin(t, other, plugin, "erlang")
 		common.InstallErlang(t, other, newer)
 		menu := startMenuDir(newer)

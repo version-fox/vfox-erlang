@@ -13,7 +13,7 @@
 - 安装器以 `/S`（静默）和 `/D=<sdk>\release` 运行，因此 Erlang/OTP 被安装到 `<sdk>\release`。
 - 插件把 `<sdk>\release\bin` 加入 `PATH`。
 
-SDK 路径可以包含空格。安装器要求 `/D=` 后的路径不加引号，因此插件会在启动安装器前拒绝包含控制字符或 `" % ! ^ & | < > ( )` 的路径。如果看到 `cmd.exe metacharacter` 错误，请把 `storage.sdkPath` 设为 `C:\vfox-sdks` 这样的目录。
+SDK 路径可以包含空格和圆括号，例如 `C:\tools (x86)`。安装器要求 `/D=` 后的路径不加引号，因此插件会在启动安装器前拒绝包含控制字符或 `" % ! ^ & | < >` 的路径。如果看到 `cmd.exe metacharacter` 错误，请把 `storage.sdkPath` 设为 `C:\vfox-sdks` 这样的目录。
 
 ## 在 PowerShell 中安装和激活
 

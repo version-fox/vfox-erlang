@@ -8,6 +8,7 @@
 
 ### 修复
 
+- Windows 安装器支持含圆括号的 SDK 路径，例如 `C:\tools (x86)`。
 - 在 Windows 上，`vfox uninstall` 会清理待卸载 OTP 的注册表项和快捷方式，保留第三方文件关联。无法读取卸载器时停止卸载。链接的版本仍只移除链接。（#101）
 - 在 Windows 上，`vfox link --detect erlang` 默认从 `%LOCALAPPDATA%\mise` 查找 mise 安装的版本，链接指向实际版本目录，不随别名变化。（#102）
 - 检测时会使用 mise 自定义安装目录，支持以 `~` 开头的路径。

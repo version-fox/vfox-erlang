@@ -66,12 +66,11 @@ end
 
 -- Windows: the installer path is quoted, /D= comes last, and no PowerShell-only flags are passed.
 run_post_install("windows", "amd64", {}, {
-    sdkInfo = { erlang = { path = "C:\\Users\\Jane Doe\\.vfox\\erlang", version = "25.3.2.12" } },
+    sdkInfo = { erlang = { path = [[C:\tools (x86)\erlang]], version = "25.3.2.12" } },
 })
 check(#recorded.commands == 1, "one installer command")
 check(
-    recorded.commands[1]
-        == '"C:\\Users\\Jane Doe\\.vfox\\erlang\\otp_win64_25.3.2.12.exe" /S /D=C:\\Users\\Jane Doe\\.vfox\\erlang\\release',
+    recorded.commands[1] == [[@"C:\tools (x86)\erlang\otp_win64_25.3.2.12.exe" /S /D=C:\tools ^(x86^)\erlang\release]],
     "windows installer command: " .. recorded.commands[1]
 )
 check(string.find(recorded.commands[1], "-Wait", 1, true) == nil, "no PowerShell-only flags")
@@ -82,7 +81,7 @@ run_post_install("windows", "amd64", {}, {
 })
 check(
     recorded.commands[1]
-        == [["C:\sdk\v-myotp\erlang-myotp\otp_win64_28.0.exe" /S /D=C:\sdk\v-myotp\erlang-myotp\release]],
+        == [[@"C:\sdk\v-myotp\erlang-myotp\otp_win64_28.0.exe" /S /D=C:\sdk\v-myotp\erlang-myotp\release]],
     "windows copy installer command: " .. recorded.commands[1]
 )
 
@@ -92,11 +91,11 @@ run_post_install("windows", "arm64", {}, {
 })
 check(
     recorded.commands[1]
-        == '"C:\\Users\\Jane Doe\\.vfox\\erlang\\otp_win32_29.1.2.exe" /S /D=C:\\Users\\Jane Doe\\.vfox\\erlang\\release',
+        == '@"C:\\Users\\Jane Doe\\.vfox\\erlang\\otp_win32_29.1.2.exe" /S /D=C:\\Users\\Jane Doe\\.vfox\\erlang\\release',
     "windows arm64 installer command: " .. recorded.commands[1]
 )
 
-for _, path in ipairs({ [[C:\sdk&tools]], [[C:\%CACHE%]], [[C:\sdk^dir]], [[C:\sdk!dir]] }) do
+for _, path in ipairs({ [[C:\sdk (x86)&tools]], [[C:\%CACHE%]], [[C:\sdk^dir]], [[C:\sdk!dir]] }) do
     local ok, err = pcall(run_post_install, "windows", "amd64", {}, {
         sdkInfo = { erlang = { path = path, version = "28.0" } },
     })

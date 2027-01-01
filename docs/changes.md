@@ -8,6 +8,7 @@ What changed in each release, as a user notices it. For published versions, the 
 
 ### Fixed
 
+- The Windows installer accepts SDK paths containing parentheses, such as `C:\tools (x86)`.
 - On Windows, `vfox uninstall` cleans up OTP registrations and shortcuts, preserves third-party file associations and stops if it cannot read the uninstaller. Linked installations stay intact. (#101)
 - On Windows, `vfox link --detect erlang` finds mise installations under `%LOCALAPPDATA%\mise` by default and links the physical version directory instead of a moving alias. (#102)
 - Detection follows mise's custom installation directory, including paths starting with `~`.

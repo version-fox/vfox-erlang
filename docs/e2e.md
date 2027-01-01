@@ -61,7 +61,7 @@ cd tests/e2e
 go test -v -timeout 90m -run TestWindows ./windows
 ```
 
-The x64 suite also uninstalls OTP from a Unicode path with a shared Start menu folder. It sets `Restricted` only in the child process and checks that another copy's shortcut survives. A separate check holds the version directory open until the installer has removed `erts-*`, then closes it and retries the uninstall.
+The x64 suite also installs and removes OTP under `版本 (x86)` with a shared Start menu folder. It sets `Restricted` only in the child process and checks that another copy's shortcut survives. A separate check holds the version directory open until the installer has removed `erts-*`, then closes it and retries the uninstall.
 
 The suite denies reads of `Uninstall.exe` while allowing deletion and checks that vfox keeps the SDK. It also adds another editor's `OpenWithProgids` entry, an external compiler and a custom open command. All three must survive removal of the SDK and its icons.
 

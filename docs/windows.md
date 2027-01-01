@@ -13,7 +13,7 @@ On Windows the plugin does not compile Erlang/OTP. It downloads the official ins
 - The installer runs with `/S` (silent) and `/D=<sdk>\release`, so Erlang/OTP is installed in `<sdk>\release`.
 - The plugin adds `<sdk>\release\bin` to `PATH`.
 
-Spaces in the SDK path are fine. The installer requires an unquoted `/D=` path, so the plugin refuses control characters and `" % ! ^ & | < > ( )` before starting it. If you see the `cmd.exe metacharacter` error, choose a directory such as `C:\vfox-sdks` for `storage.sdkPath`.
+The SDK path can include spaces and parentheses, as in `C:\tools (x86)`. The installer requires an unquoted `/D=` path, so the plugin refuses control characters and `" % ! ^ & | < >` before starting it. If you see the `cmd.exe metacharacter` error, choose a directory such as `C:\vfox-sdks` for `storage.sdkPath`.
 
 ## Install and activate in PowerShell
 
