@@ -31,7 +31,7 @@ Both workflows pin mise 2026.12.22 and vfox 1.1.1. On all three systems they tes
 1. `mise plugins link erlang-checkout "$GITHUB_WORKSPACE"` makes mise use the checked-out code without replacing its built-in `erlang` backend. The job installs `erlang-checkout@26.2.3` and uses `mise exec` with that tool to run `erl`, compile and run `assets/hello.erl`, and check the documentation chunks for `lists`.
 2. The job adds a ZIP of the same checkout to vfox, runs `mise install erlang@28.1` with the built-in backend, then runs `vfox link --detect erlang -y`. A successful exit alone is not enough: `vfox info` must report `linked` and the target must match the physical directory from `mise where erlang@28.1`. Only the expected path is resolved so that a link to `28` or `latest` fails the check.
 
-On Windows the second step clears `MISE_DATA_DIR` and `XDG_DATA_HOME` to test the `%LOCALAPPDATA%\mise` default, even when mise-action selected a different drive.
+On Windows, the first step also uninstalls a version added with `mise link` and checks that only the link disappears. The second step clears `MISE_DATA_DIR` and `XDG_DATA_HOME` to test the `%LOCALAPPDATA%\mise` default, even when mise-action selected a different drive.
 
 ## Go suites
 
@@ -62,6 +62,8 @@ go test -v -timeout 90m -run TestWindows ./windows
 ```
 
 The x64 suite also installs and removes OTP under `版本 (x86)` with a shared Start menu folder. It sets `Restricted` only in the child process and checks that another copy's shortcut survives. A separate check holds the version directory open until the installer has removed `erts-*`, then closes it and retries the uninstall.
+
+The suite installs OTP 24.3.4.6 with `--alias otp` and checks its versioned Installed apps entry before and after removal. A skip request for `otp@24.3.4.6` must reach the CI guard without deleting the SDK.
 
 The suite denies reads of `Uninstall.exe` while allowing deletion and checks that vfox keeps the SDK. It also adds another editor's `OpenWithProgids` entry, an external compiler and a custom open command. All three must survive removal of the SDK and its icons.
 

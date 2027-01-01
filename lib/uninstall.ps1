@@ -28,10 +28,10 @@ foreach ($path in @([IO.Path]::GetDirectoryName($Sdk), $Sdk, $root, $exe)) {
 # A read lock or access denial must stop removal before any registration changes.
 [IO.File]::OpenRead($exe).Dispose()
 
-# NSIS removes the shared app key from BOTH hives. Its versioned key uses the
+# NSIS removes the app key from BOTH hives. The Ericsson key uses the
 # emulator version, not the OTP release or the name vfox assigned to a copy.
 $base = 'Software\Ericsson\Erlang'
-$app = 'Software\Microsoft\Windows\CurrentVersion\Uninstall\Erlang OTP'
+$uninstall = 'Software\Microsoft\Windows\CurrentVersion\Uninstall'
 $commands = @($exe, ('"' + $exe + '"'))
 $hives = foreach ($name in 'LocalMachine', 'CurrentUser') {
     [Microsoft.Win32.RegistryKey]::OpenBaseKey($name, 'Registry32')
@@ -68,13 +68,32 @@ function Get-Registration($hive, $path, $name) {
     }
 }
 
+# OTP 25 switched from e.g. "Erlang OTP 24 (12.3.2.6)" to "Erlang OTP".
+# On retry erts-* may be gone. In either case only an exact UninstallString
+# identifies an entry as ours, never the display name or the vfox alias.
+function Get-AppKeys($hive) {
+    $key = $hive.OpenSubKey($uninstall)
+    if (!$key) { return }
+    try {
+        foreach ($name in $key.GetSubKeyNames()) {
+            if ($name -eq 'Erlang OTP' -or
+                ($name -match '^Erlang OTP [0-9]+ \(([0-9]+(?:\.[0-9]+)*)\)\z' -and
+                 (!$erts.Count -or $erts[0].Name -eq "erts-$($Matches[1])"))) {
+                "$uninstall\$name"
+            }
+        }
+    } finally { $key.Close() }
+}
+
 $ownsApp = $false
 $shared = $false
 $folders = @()
 foreach ($hive in $hives) {
-    $command = Get-Registration $hive $app 'UninstallString'
-    if ($command -in $commands) { $ownsApp = $true }
-    elseif ($null -ne $command) { $shared = $true }
+    foreach ($app in (Get-AppKeys $hive)) {
+        $command = Get-Registration $hive $app 'UninstallString'
+        if ($command -in $commands) { $ownsApp = $true }
+        elseif ($null -ne $command) { $shared = $true }
+    }
 
     foreach ($install in $installs) {
         $owner = Get-Registration $hive $install ''
@@ -216,7 +235,9 @@ foreach ($hive in $hives) {
         } finally { $key.Close() }
         if ($empty) { $hive.DeleteSubKey($path) }
     }
-    if ((Get-Registration $hive $app 'UninstallString') -in $commands) { $hive.DeleteSubKey($app) }
+    foreach ($app in (Get-AppKeys $hive)) {
+        if ((Get-Registration $hive $app 'UninstallString') -in $commands) { $hive.DeleteSubKey($app) }
+    }
     foreach ($install in $installs) {
         if ((Get-Registration $hive $install '') -eq $root) { $hive.DeleteSubKey($install) }
     }

@@ -13,11 +13,12 @@
 -- limitations under the License.
 
 local plugin = require("vfox.test").load({ os = "linux", arch = "amd64" })
--- Older releases allowed cmd metacharacters in the home directory.
-local sdk = [[C:\Users\A B!%TEMP%\版本\cache\erlang\v-27.3.4\erlang-27.3.4]]
-RUNTIME.pluginDirPath = [[D:\O'Brien!%TEMP%\plugin\erlang]]
+-- vfox add --alias otp leaves main.name unchanged. Older releases allowed
+-- cmd metacharacters in the home directory.
+local sdk = [[C:\Users\A B!%TEMP%\版本\cache\otp\v-27.3.4\erlang-27.3.4]]
+RUNTIME.pluginDirPath = [[D:\O'Brien!%TEMP%\plugin\otp]]
 local ctx = { main = { name = "erlang", path = sdk, version = "27.3.4" } }
-local target = "erlang@27.3.4"
+local target = "otp@27.3.4"
 local env = { VFOX_ASK_SKIP_WINDOWS_CLEANUP = target }
 local state = { calls = 0, exit = 0, prompts = 0, choice = 2 }
 os.getenv = function(name)
@@ -75,7 +76,7 @@ env.VFOX_ASK_SKIP_WINDOWS_CLEANUP = target
 plugin:PreUninstall(ctx)
 assert(state.prompts == 1 and state.calls == 1, "confirmed skip must not run PowerShell")
 
-for _, request in ipairs({ "erlang@27.3", "erlang@*", "elixir@27.3.4" }) do
+for _, request in ipairs({ "otp@27.3", "otp@*", "erlang@27.3.4" }) do
     env.VFOX_ASK_SKIP_WINDOWS_CLEANUP = request
     assert(not pcall(plugin.PreUninstall, plugin, ctx), request)
 end

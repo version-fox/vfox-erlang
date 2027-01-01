@@ -31,7 +31,7 @@ Linux 源码和预编译测试、macOS 预编译测试及 Windows x64 安装器�
 1. `mise plugins link erlang-checkout "$GITHUB_WORKSPACE"` 让 mise 运行本次检出的代码，同时保留其内置的 `erlang` 后端。任务安装 `erlang-checkout@26.2.3`，用 `mise exec` 指定这个工具来运行 `erl`、编译并运行 `assets/hello.erl`，以及检查 `lists` 的文档块。
 2. 任务把同一份代码打成 ZIP 加入 vfox，通过内置后端执行 `mise install erlang@28.1`，再执行 `vfox link --detect erlang -y`。只检查退出码不足以证明链接成功：`vfox info` 必须报告 `linked`，并且目标路径必须等于 `mise where erlang@28.1` 所指的实际目录。比较时只解析预期路径，这样误链到 `28` 或 `latest` 就会让测试失败。
 
-Windows 上的第二步会清除 `MISE_DATA_DIR` 和 `XDG_DATA_HOME`。即使 mise-action 选择了其他盘符，也能测试默认的 `%LOCALAPPDATA%\mise` 目录。
+Windows 上的第一步还会卸载通过 `mise link` 添加的版本，检查是否只移除了链接。第二步会清除 `MISE_DATA_DIR` 和 `XDG_DATA_HOME`。即使 mise-action 选择了其他盘符，也能测试默认的 `%LOCALAPPDATA%\mise` 目录。
 
 ## Go 套件
 
@@ -62,6 +62,8 @@ go test -v -timeout 90m -run TestWindows ./windows
 ```
 
 x64 套件还会在 `版本 (x86)` 目录下安装并卸载与其他版本共用开始菜单文件夹的 OTP。测试只在子进程中设置 `Restricted`，并检查另一个版本的快捷方式仍然存在。另一个用例会占用版本目录，等卸载器删除 `erts-*` 后再释放目录并重试卸载。
+
+测试会用 `--alias otp` 添加插件并安装 OTP 24.3.4.6，在卸载前后检查“已安装的应用”中带版本号的注册表项。对 `otp@24.3.4.6` 请求跳过清理时，插件必须识别该别名并因处于 CI 环境而拒绝删除 SDK。
 
 测试还会禁止读取 `Uninstall.exe`，同时允许删除，检查 vfox 是否保留 SDK。另一个用例会写入其他编辑器的 `OpenWithProgids` 记录、另一份 OTP 的编译命令和自定义打开命令。卸载 SDK 并移除其图标后，这三项都必须保留。
 

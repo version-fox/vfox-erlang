@@ -68,6 +68,23 @@ jobs:
           mise exec erlang-checkout@26.2.3 -- erl -noshell -eval \
             'erlang:display(shell_docs:get_doc(lists)), halt().' | grep -F 'functions for list processing' >/dev/null
 
+      - name: Remove a mise link without touching the external Windows installation
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $PSNativeCommandUseErrorActionPreference = $true
+          $external = New-Item -ItemType Directory -Path (Join-Path $env:RUNNER_TEMP 'external-erlang')
+          $marker = Join-Path $external.FullName 'keep.txt'
+          Set-Content -LiteralPath $marker -Value 'external'
+          mise link erlang-checkout@mine $external.FullName
+          $link = mise where erlang-checkout@mine
+          if (!(Get-Item -LiteralPath $link).LinkType) { throw "Expected a link at $link" }
+          mise uninstall erlang-checkout@mine
+          if ((Test-Path -LiteralPath $link) -or (Get-Content -LiteralPath $marker) -ne 'external') {
+              throw 'Expected only the mise link to be removed'
+          }
+
       - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
         with:
           go-version: '1.27.1'

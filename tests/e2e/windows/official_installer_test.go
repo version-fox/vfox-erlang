@@ -201,6 +201,30 @@ func TestWindowsOfficialInstaller(t *testing.T) {
 	}
 	common.VfoxWith(t, sb.Env(restricted), sb.Work, "uninstall", "erlang@"+newer)
 	checkRegistration(t, root(newer), newer, false)
+
+	t.Run("OTP 24 with a plugin alias", func(t *testing.T) {
+		const target = "otp@24.3.4.6"
+		const key = `HKLM\Software\Microsoft\Windows\CurrentVersion\Uninstall\Erlang OTP 24 (12.3.2.6)`
+		legacy := common.NewSandbox(t)
+		common.Vfox(t, legacy, "add", "--alias", "otp", "--source", plugin, "erlang")
+		common.Vfox(t, legacy, "install", target)
+		uninstaller := filepath.Join(legacy.VfoxHome, `cache\otp\v-24.3.4.6\erlang-24.3.4.6\release\Uninstall.exe`)
+		entry, err := commandOutput("reg.exe", "query", key, "/v", "UninstallString", "/reg:32")
+		if err != nil || !strings.Contains(strings.ToLower(string(entry)), strings.ToLower(uninstaller)) {
+			t.Fatalf("expected OTP 24 registration for %s: %v\n%s", uninstaller, err, entry)
+		}
+
+		// Accept the alias, but never let a CI environment confirm the skip.
+		env := legacy.Env("CI=1", "VFOX_ASK_SKIP_WINDOWS_CLEANUP="+target)
+		out, err := common.RunOutput(env, legacy.Work, bin, "uninstall", target)
+		if err == nil || !strings.Contains(out, "Cannot skip Windows installer cleanup in CI") {
+			t.Fatalf("expected the CI guard for %s: %v\n%s", target, err, out)
+		}
+		common.Vfox(t, legacy, "uninstall", target)
+		if entry, err := commandOutput("reg.exe", "query", key, "/reg:32"); err == nil {
+			t.Errorf("OTP 24 is still registered:\n%s", entry)
+		}
+	})
 }
 
 func startMenuDir(version string) string {

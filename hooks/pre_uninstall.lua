@@ -21,9 +21,11 @@ local system = [[\\.\GLOBALROOT\SystemRoot\System32\]]
 -- Project settings can supply environment variables. The request selects an
 -- installation, but only a fresh keypress on its console can authorize a skip.
 local function confirm_skip(main, request)
-    local target = main.name .. "@" .. main.version
+    -- vfox installs the plugin under its --alias. mise uses the metadata name.
+    local name = package.loaded.file and main.name or RUNTIME.pluginDirPath:match("[^/\\]+$")
+    local target = name .. "@" .. main.version
     if request ~= target or target:find("[*?%c]") or main.path:find("%c") then
-        error("VFOX_ASK_SKIP_WINDOWS_CLEANUP must match the exact installed erlang@version. Uninstall cancelled.", 0)
+        error("VFOX_ASK_SKIP_WINDOWS_CLEANUP must match the exact installed name@version. Uninstall cancelled.", 0)
     end
     if os.getenv("CI") or os.getenv("GITHUB_ACTIONS") then
         error("Cannot skip Windows installer cleanup in CI. Uninstall cancelled.", 0)
@@ -68,10 +70,19 @@ local function confirm_skip(main, request)
     print("Skipping Windows installer cleanup for " .. target .. ". " .. warning)
 end
 
--- vfox skips linked versions. Only an installer under this SDK's release
--- directory can own Windows registrations, never a program found on PATH.
 function PLUGIN:PreUninstall(ctx)
     if not utils.is_windows() then
+        return
+    end
+    -- vfox skips links. mise calls this hook on the link itself, then unlinks
+    -- it. Its file.stat inspects the entry without following the junction.
+    local files = package.loaded.file
+    local entry = files and files.stat and files.stat(ctx.main.path)
+    if entry and entry.is_symlink then
+        local parent = files.stat(ctx.main.path:match("^(.*)[/\\][^/\\]+$"))
+        if not parent or not parent.is_dir then
+            error("Refusing to unlink through a redirected parent directory.", 0)
+        end
         return
     end
     local request = os.getenv("VFOX_ASK_SKIP_WINDOWS_CLEANUP")
