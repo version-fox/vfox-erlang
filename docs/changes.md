@@ -4,7 +4,7 @@
 
 What changed in each release, as a user notices it. For published versions, the release notes on [GitHub Releases](https://github.com/version-fox/vfox-erlang/releases) are the reference. The date after each version is the date of its GitHub Release, in UTC.
 
-## Unreleased
+## 1.2.12 (2027-01-01)
 
 ### Fixed
 

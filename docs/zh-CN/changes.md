@@ -4,7 +4,7 @@
 
 本文件按发布版本记录用户能察觉到的变化。已发布版本的发布说明以 [GitHub Releases](https://github.com/version-fox/vfox-erlang/releases) 为准。版本号后的日期是对应 GitHub Release 的发布日期（UTC）。
 
-## 未发布
+## 1.2.12（2027-01-01）
 
 ### 修复
 
