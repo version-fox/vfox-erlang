@@ -30,7 +30,7 @@ FROM golang:1.27.1 AS go
 
 FROM ubuntu:${UBUNTU_VERSION}
 
-ARG VFOX_VERSION=1.1.0
+ARG VFOX_VERSION=1.1.1
 
 ENV DEBIAN_FRONTEND=noninteractive
 ENV LANG=C.UTF-8
@@ -51,7 +51,7 @@ COPY --from=go /usr/local/go /usr/local/go
 ENV PATH=/usr/local/go/bin:/root/go/bin:$PATH
 ENV GOPATH=/root/go
 
-# vfox 1.1.0 is the first release with `vfox link --detect`, which the tests use.
+# The C node test uses include-path and lib-path, introduced in vfox 1.1.1.
 RUN go install github.com/version-fox/vfox@v${VFOX_VERSION} \
     && install -m 0755 /root/go/bin/vfox /usr/local/bin/vfox \
     && vfox --version \

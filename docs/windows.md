@@ -13,7 +13,7 @@ On Windows the plugin does not compile Erlang/OTP. It downloads the official ins
 - The installer runs with `/S` (silent) and `/D=<sdk>\release`, so Erlang/OTP is installed in `<sdk>\release`.
 - The plugin adds `<sdk>\release\bin` to `PATH`.
 
-Spaces in the SDK path are fine. The installer requires an unquoted `/D=` path, so the plugin refuses control characters and `" % ! ^ & | < > ( )` before starting it. If you see the `cmd.exe metacharacter` error, choose a directory such as `C:\vfox-sdks` for `storage.sdkPath`.
+The SDK path can include spaces and parentheses, as in `C:\tools (x86)`. The installer requires an unquoted `/D=` path, so the plugin refuses control characters and `" % ! ^ & | < >` before starting it. If you see the `cmd.exe metacharacter` error, choose a directory such as `C:\vfox-sdks` for `storage.sdkPath`.
 
 ## Install and activate in PowerShell
 
@@ -49,6 +49,36 @@ Branch names such as `master` and `maint-27` are not available on Windows.
 ## Existing installations
 
 If Erlang/OTP was installed with the official installer outside vfox, `vfox link --detect erlang` can use that installation instead of a second copy. See [link.md](link.md).
+
+## Uninstalling
+
+For an installation managed by vfox, `vfox uninstall erlang@25.3.2.12` uses Windows PowerShell to check the registry and Start menu shortcuts. If this copy owns the installer entries, vfox runs its `release\Uninstall.exe` silently and waits for it to finish. If another copy shares the entries, the plugin removes only the registry entries, file associations and shortcuts it can match to this installation. It never runs a command from the registry.
+
+OTP 24 and earlier include the release and emulator version in the Installed apps key, for example `Erlang OTP 24 (12.3.2.6)`. For both the old and new key names, the uninstall command must point to this exact copy's `Uninstall.exe`.
+
+The official uninstaller can delete an entire file association. If an editor or another OTP installation has modified `.erl`, `.hrl` or `.beam` associations, the plugin skips that uninstaller. For a shared file type it removes only icon and compiler paths that point to this copy, preserving other programs and their commands.
+
+For a version added with `vfox link` or `mise link`, uninstall removes only the link. The plugin does not run the external installation's uninstaller or change its registrations.
+
+For a managed installation, a missing `Uninstall.exe` means there is no installer to run. If the file is unreadable, or the SDK, its parent, `release` or the uninstaller is a symbolic link or junction, normal removal stops before changing the registry or deleting the SDK.
+
+The bundled cleanup script uses `RemoteSigned` for that PowerShell process only. It does not change system settings or override Group Policy. The script also handles older installations whose paths contain `!` or `%`.
+
+If cleanup fails, close running Erlang programs and terminals using the directory, then retry with the permissions used to install. If the uninstaller already removed `erts-*`, the retry checks for matching leftovers without running the uninstaller again.
+
+### Skip cleanup for one installation
+
+If Windows still blocks cleanup, you can ask to remove the SDK directory **including its uninstaller** without running the cleanup script. Windows may keep broken uninstall entries, shortcuts and file associations. Do not delete shared registry keys by hand.
+
+First check that your plugin supports this prompt. Older versions can ignore the variable and uninstall normally. Use the exact `name@version` in both places. With `vfox add --alias otp`, use `otp@25.3.2.12`, or `otp@workcopy` for a copy installed with `--as workcopy`. Under mise the variable uses `erlang@<version>` even if the tool has a different name.
+
+Run one target at a time in a child process so the request expires with the command:
+
+```bat
+cmd.exe /d /c "set VFOX_ASK_SKIP_WINDOWS_CLEANUP=erlang@25.3.2.12&&vfox uninstall erlang@25.3.2.12"
+```
+
+Check the target and directory shown in the console. Press uppercase `S` within 20 seconds to skip cleanup, or `N` to cancel. A timeout, a mismatched name, CI or no console cancels the uninstall. Piping `S` cannot confirm it. If vfox cannot remove the directory, it still reports the error. A retry needs fresh confirmation.
 
 ## When it fails
 

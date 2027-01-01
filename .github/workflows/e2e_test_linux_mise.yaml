@@ -12,7 +12,7 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 
-name: E2E tests on Linux (mise)
+name: E2E tests on Linux and Windows (mise)
 
 on:
   push:
@@ -26,19 +26,24 @@ permissions:
 jobs:
   e2e_tests:
     strategy:
+      fail-fast: false
       matrix:
         # ref: https://github.com/actions/runner-images
-        os: [ubuntu-24.04]
+        os: [ubuntu-24.04, windows-2025]
     runs-on: ${{ matrix.os }}
+    defaults:
+      run:
+        shell: bash
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
       - name: prepare Erlang/OTP deps (Linux)
+        if: runner.os == 'Linux'
         run: |
           sudo apt update
           sudo DEBIAN_FRONTEND=noninteractive apt-get -y install \
-            build-essential autoconf m4 libncurses5-dev \
+            build-essential autoconf m4 \
             libwxgtk3.2-dev libwxgtk-webview3.2-dev \
             libgl1-mesa-dev libglu1-mesa-dev libpng-dev libssh-dev \
             unixodbc-dev xsltproc fop libxml2-utils libncurses-dev \
@@ -46,28 +51,79 @@ jobs:
 
       - uses: jdx/mise-action@52c224d3fd1306f28093070a2459b5ad26d3fcf7 # v5.8.0
         with:
+          version: '2026.12.22'
           install: false
           cache: false
-      - name: install mise and Erlang/OTP via vfox-erlang plugin (Linux)
+      - name: Install and run Erlang/OTP through the checkout in mise
         run: |
+          set -euo pipefail
           export MAKEFLAGS=-j4
-          # Try the standard mise approach for vfox plugins
-          mise use -g vfox:version-fox/vfox-erlang@26.2.3
-
-          # Test the installation
-          mise exec -- erl -version
-          echo "===============PATH==============="
-          echo "$PATH"
-          echo "===============PATH==============="
+          # Leave erlang for mise's built-in backend.
+          mise plugins link erlang-checkout "$GITHUB_WORKSPACE"
+          mise install erlang-checkout@26.2.3
+          mise exec erlang-checkout@26.2.3 -- erl -version
           cd assets
-          mise exec -- erlc hello.erl
-          mise exec -- erl -noshell -s hello hello_world -s init stop
-          docs=$(mise exec -- erl -eval \
-            'erlang:display(shell_docs:get_doc(lists)), halt().' \
-            -noshell | grep "functions for list processing")
-          if [ -n "$docs" ]; then
-              echo "erlang built with docs chunk"
-          else
-              echo "erlang does not built with docs chunk"
-              exit 1
-          fi
+          mise exec erlang-checkout@26.2.3 -- erlc hello.erl
+          mise exec erlang-checkout@26.2.3 -- erl -noshell -s hello hello_world -s init stop
+          mise exec erlang-checkout@26.2.3 -- erl -noshell -eval \
+            'erlang:display(shell_docs:get_doc(lists)), halt().' | grep -F 'functions for list processing' >/dev/null
+
+      - name: Remove a mise link without touching the external Windows installation
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $PSNativeCommandUseErrorActionPreference = $true
+          $external = New-Item -ItemType Directory -Path (Join-Path $env:RUNNER_TEMP 'external-erlang')
+          $marker = Join-Path $external.FullName 'keep.txt'
+          Set-Content -LiteralPath $marker -Value 'external'
+          mise link erlang-checkout@mine $external.FullName
+          $link = mise where erlang-checkout@mine
+          if (!(Get-Item -LiteralPath $link).LinkType) { throw "Expected a link at $link" }
+          mise uninstall erlang-checkout@mine
+          if ((Test-Path -LiteralPath $link) -or (Get-Content -LiteralPath $marker) -ne 'external') {
+              throw 'Expected only the mise link to be removed'
+          }
+
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version: '1.27.1'
+          cache: false
+      - name: Install vfox 1.1.1 and add this checkout
+        run: |
+          go install github.com/version-fox/vfox@v1.1.1
+          git archive --format=zip --output="$RUNNER_TEMP/erlang.zip" HEAD metadata.lua hooks lib
+          vfox add --source "$RUNNER_TEMP/erlang.zip" erlang
+
+      - name: Link mise's native Erlang/OTP in vfox (Linux)
+        if: runner.os == 'Linux'
+        run: |
+          mise install erlang@28.1
+          root=$(mise where erlang@28.1)
+          expected=$(cd "$root" && pwd -P)
+          vfox link --detect erlang -y
+          # Do not resolve the recorded target: that would let a moving alias pass.
+          actual=$(vfox info --format '{{.Origin}}:{{.Target}}' erlang@28.1)
+          echo "Expected linked:$expected, got $actual"
+          test "$actual" = "linked:$expected"
+
+      - name: Link mise's native Erlang/OTP in vfox (Windows)
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          # mise-action can export a workspace-drive override. Exercise the LOCALAPPDATA default.
+          $env:MISE_DATA_DIR = $null
+          $env:XDG_DATA_HOME = $null
+          mise install erlang@28.1
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          $root = mise where erlang@28.1
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          $expected = Get-Item -LiteralPath $root
+          if ($expected.LinkType) { $expected = $expected.ResolveLinkTarget($true) }
+          vfox link --detect erlang -y
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          $info = vfox info --json erlang@28.1 | ConvertFrom-Json
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          if ($info.origin -ne 'linked' -or $info.target -ne $expected.FullName) {
+            throw "Expected a link to $($expected.FullName), got $($info.origin) $($info.target)"
+          }

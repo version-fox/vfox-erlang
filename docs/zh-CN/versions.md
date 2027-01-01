@@ -81,6 +81,19 @@ vfox uninstall erlang@26.2.3
 
 对链接的版本（见 [链接已安装的 Erlang/OTP](link.md)）执行 `vfox uninstall`，只会从列表中移除链接，链接指向的 Erlang/OTP 仍保留在机器上。
 
+## 头文件和库
+
+使用 vfox 1.1.1 或更高版本时，请让两条命令查询同一个已安装版本。省略 `@27.3.4` 可以查询当前生效的版本。
+
+```shell
+vfox include-path erlang@27.3.4
+vfox lib-path erlang@27.3.4
+```
+
+第一条命令输出存放 `erl_nif.h` 和 `ei.h` 的 `usr/include` 目录，第二条输出存放 `libei.a`（Windows 上为 `ei.lib`）的 `usr/lib` 目录。源码构建、预编译包、Windows 安装器和[链接的版本](link.md)都支持查询。如果安装中缺少所查目录，对应命令会失败。有些系统把开发文件放在单独的软件包中。
+
+同一前缀下存在多种安装布局时，两条命令只查找提供 `erl` 的那份 OTP 安装，不会从其他安装中补齐缺少的目录。
+
 ## 分支和维护版本
 
 `master`、`maint-27` 这样的分支名，安装时得到的是该分支当时的内容。因此同一个名字在不同时间安装，得到的构建可能不同。

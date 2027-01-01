@@ -32,12 +32,16 @@ function PLUGIN:PostInstall(ctx)
         local installer = path .. "\\" .. erlangUtils.windows_installer_name(release, RUNTIME.archType)
 
         -- The OTP installer is an NSIS program: /S installs silently, and /D= must be the last
-        -- argument and is not quoted. The installer path is quoted because the user profile
-        -- may contain spaces. os.execute waits for the installer to finish.
-        if path:find('[%c"%%!^&|<>()]') then
+        -- argument and is not quoted. A leading @ keeps cmd /c from stripping the executable's
+        -- quotes when its path contains parentheses. Only the unquoted /D= needs carets.
+        if path:find('[%c"%%!^&|<>]') then
             error("The Windows install path contains a cmd.exe metacharacter. Choose a different SDK path.", 0)
         end
-        local install_cmd = '"' .. installer .. '" /S /D=' .. path .. "\\release"
+        local install_cmd = "@"
+            .. erlangUtils.shell_quote(installer)
+            .. " /S /D="
+            .. path:gsub("[()]", "^%0")
+            .. "\\release"
         print("install cmd: " .. install_cmd)
         local status = os.execute(install_cmd)
         if status ~= 0 then

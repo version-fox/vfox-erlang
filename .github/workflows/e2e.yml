@@ -50,11 +50,11 @@ jobs:
           persist-credentials: false
       - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
         with:
-          go-version-file: tests/e2e/go.mod
+          go-version: '1.27.1'
           cache: false
-      - name: Install vfox 1.1.0
+      - name: Install vfox 1.1.1
         run: |
-          go install github.com/version-fox/vfox@v1.1.0
+          go install github.com/version-fox/vfox@v1.1.1
           echo "$(go env GOPATH)/bin" >> "$GITHUB_PATH"
       - name: Install Erlang/OTP build dependencies
         run: |
@@ -93,19 +93,22 @@ jobs:
           persist-credentials: false
       - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
         with:
-          go-version-file: tests/e2e/go.mod
+          go-version: '1.27.1'
           cache: false
-      - name: Install vfox 1.1.0
+      - name: Install vfox 1.1.1
         shell: pwsh
         run: |
-          go install github.com/version-fox/vfox@v1.1.0
+          go install github.com/version-fox/vfox@v1.1.1
           "$(go env GOPATH)\bin" | Out-File -FilePath $env:GITHUB_PATH -Encoding utf8 -Append
       - name: Run the Windows E2E suite
         shell: pwsh
         working-directory: tests/e2e
         env:
           E2E_REPO: ${{ github.workspace }}
-        run: go test -v -timeout 80m -run TestWindows ./windows
+        run: |
+          $vs = & "${env:ProgramFiles(x86)}\Microsoft Visual Studio\Installer\vswhere.exe" -latest -products * -requires Microsoft.VisualStudio.Component.VC.Tools.x86.x64 -property installationPath
+          & "$vs\Common7\Tools\Launch-VsDevShell.ps1" -Arch amd64 -HostArch amd64 -SkipAutomaticLocation
+          go test -v -timeout 80m -run TestWindows ./windows
 
   # The Windows arm64 job checks the 32-bit installer that the plugin uses on arm64, on a real arm64 runner.
   # E2E_REQUIRE_ARM64 makes the tests fail, rather than skip, when the runner is not arm64.

@@ -17,6 +17,7 @@ package common
 import (
 	"os"
 	"path/filepath"
+	"runtime"
 	"strings"
 	"testing"
 )
@@ -60,6 +61,24 @@ func AssertOTPRelease(t testing.TB, sb Sandbox, version string) {
 	if got := firstLine(out); !strings.HasPrefix(got, want) {
 		t.Fatalf("erl reports OTP release %q, want it to start with %q\noutput:\n%s", got, want, out)
 	}
+}
+
+// CompileAndRunCNode links the exact library reported by the plugin, so a
+// system copy on the compiler's search path cannot mask a bad lib-path.
+func CompileAndRunCNode(t testing.TB, sb Sandbox, version string) {
+	t.Helper()
+	spec := "erlang@" + version
+	include := strings.TrimSpace(Vfox(t, sb, "include-path", spec))
+	lib := strings.TrimSpace(Vfox(t, sb, "lib-path", spec))
+	src := filepath.Join(MustRepoRoot(t), "assets", "cnode.c")
+	exe := filepath.Join(sb.Work, ExecutableName("cnode"))
+	if runtime.GOOS == "windows" {
+		Run(t, sb.Env(), sb.Work, "cl", "/nologo", "/MT", "/D__WIN32__", "/I"+include,
+			src, filepath.Join(lib, "ei.lib"), "ws2_32.lib", "/Fe:"+exe)
+	} else {
+		Run(t, sb.Env(), sb.Work, "cc", "-I"+include, src, filepath.Join(lib, "libei.a"), "-pthread", "-o", exe)
+	}
+	Run(t, sb.Env(), sb.Work, exe)
 }
 
 // CompileAndRunHello compiles assets/hello.erl with erlc and runs

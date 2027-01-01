@@ -58,6 +58,7 @@ func TestLinuxPrebuiltInstall(t *testing.T) {
 			common.InstallErlang(t, sb, version, "USE_PREBUILT_OTP="+osRelease)
 			common.UseGlobal(t, sb, version)
 			common.AssertOTPRelease(t, sb, version)
+			common.CompileAndRunCNode(t, sb, version)
 		})
 	}
 }

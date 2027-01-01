@@ -170,6 +170,16 @@ function erlang_utils.shell_quote(value)
     return "'" .. string.gsub(value, "'", "'\\''") .. "'"
 end
 
+--- cmd.exe can expand variables inside quotes. Rebuild a path from its UTF-8
+--- bytes in PowerShell so neither shell interprets characters in the path.
+function erlang_utils.powershell_path(path)
+    local bytes = {}
+    for i = 1, #path do
+        bytes[i] = path:byte(i)
+    end
+    return "([Text.Encoding]::UTF8.GetString([byte[]](" .. table.concat(bytes, ",") .. ")))"
+end
+
 --- Returns true when the path can be opened for reading.
 function erlang_utils.file_exists(path)
     local file = io.open(path, "r")
@@ -214,23 +224,31 @@ function erlang_utils.bob_build_name(version)
     return version
 end
 
---- Returns the bin directory of an Erlang/OTP root. Source builds of this plugin keep bin
---- under release/, prebuilt and linked installs keep it at the root, and some prefixes keep
---- the root under lib/erlang. Prefer the dedicated directory to a shared
---- prefix's bin, which may also contain a link to erl and unrelated commands.
-function erlang_utils.find_bin_dir(root)
+-- A vfox install, a linked prefix and a standalone OTP tree, in lookup order.
+function erlang_utils.install_roots(root)
+    return {
+        erlang_utils.join(root, "release"),
+        erlang_utils.join(erlang_utils.join(root, "lib"), "erlang"),
+        root,
+    }
+end
+
+--- Select the same installation for EnvKeys and Paths by looking for the erl launcher.
+--- Prefer lib/erlang to a shared prefix's bin, which may also contain unrelated commands.
+function erlang_utils.find_install_root(root)
     local exe = erlang_utils.is_windows() and "erl.exe" or "erl"
-    local candidates = { { "release", "bin" }, { "lib", "erlang", "bin" }, { "bin" } }
-    for _, parts in ipairs(candidates) do
-        local dir = root
-        for _, part in ipairs(parts) do
-            dir = erlang_utils.join(dir, part)
-        end
+    local roots = erlang_utils.install_roots(root)
+    for _, candidate in ipairs(roots) do
+        local dir = erlang_utils.join(candidate, "bin")
         if erlang_utils.file_exists(erlang_utils.join(dir, exe)) then
-            return dir
+            return candidate
         end
     end
-    return erlang_utils.join(erlang_utils.join(root, "release"), "bin")
+    return roots[1]
+end
+
+function erlang_utils.find_bin_dir(root)
+    return erlang_utils.join(erlang_utils.find_install_root(root), "bin")
 end
 
 --- Splits a release name such as OTP-29.1.2, 29.1.2 or OTP-29.0-rc3 into its numbers. A release

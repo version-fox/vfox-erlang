@@ -17,6 +17,7 @@
 package windows
 
 import (
+	"flag"
 	"io"
 	"net/http"
 	"os"
@@ -24,9 +25,85 @@ import (
 	"path/filepath"
 	"sort"
 	"strings"
+	"syscall"
 	"testing"
 	"time"
+	"unsafe"
 )
+
+// TestConsoleUninstall runs only in a child with a private console. A pipe
+// must not authorize a skip even with a console attached.
+func TestConsoleUninstall(t *testing.T) {
+	if flag.NArg() != 4 {
+		return
+	}
+	bin, target, key, lockPath := flag.Arg(0), flag.Arg(1), flag.Arg(2), flag.Arg(3)
+	kernel := syscall.NewLazyDLL("kernel32.dll")
+	var pid, count uint32
+	if n, _, _ := kernel.NewProc("GetConsoleProcessList").Call(uintptr(unsafe.Pointer(&pid)), 1); n != 1 || int(pid) != os.Getpid() {
+		t.Fatal("refusing to send input to a shared console")
+	}
+	screen, err := os.Open("CONOUT$")
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer screen.Close()
+	input, err := os.OpenFile("CONIN$", os.O_RDWR, 0)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer input.Close()
+	os.Unsetenv("CI")
+	os.Unsetenv("GITHUB_ACTIONS")
+	t.Setenv("VFOX_ASK_SKIP_WINDOWS_CLEANUP", target)
+	cmd := exec.CommandContext(t.Context(), bin, "uninstall", target)
+	cmd.Stdout, cmd.Stderr = os.Stdout, os.Stderr
+	if key == "pipe" {
+		cmd.Stdin = strings.NewReader("S\r\n")
+		if err := cmd.Run(); err == nil {
+			t.Fatal("piped S confirmed the uninstall")
+		}
+		return
+	}
+	cmd.Stdin = input
+	start := time.Now()
+	if err := cmd.Start(); err != nil {
+		t.Fatal(err)
+	}
+	read := kernel.NewProc("ReadConsoleOutputCharacterW")
+	var buf [4096]uint16
+	for deadline := time.Now().Add(10 * time.Second); ; time.Sleep(50 * time.Millisecond) {
+		ok, _, err := read.Call(screen.Fd(), uintptr(unsafe.Pointer(&buf[0])), uintptr(len(buf)), 0, uintptr(unsafe.Pointer(&count)))
+		text := syscall.UTF16ToString(buf[:count])
+		if ok == 0 || time.Now().After(deadline) {
+			t.Fatalf("missing console prompt (%v): %s", err, strings.TrimSpace(text))
+		}
+		if strings.Contains(text, target) && strings.Contains(text, "[N,S]") {
+			break
+		}
+	}
+	// Win32 INPUT_RECORD containing a KEY_EVENT_RECORD for one key press.
+	event := struct {
+		kind, padding          uint16
+		down                   uint32
+		repeat, vk, scan, char uint16
+		modifiers              uint32
+	}{kind: 1, down: 1, repeat: 1, vk: uint16(strings.ToUpper(key)[0]), char: uint16(key[0])}
+	if key != "s" {
+		event.modifiers = 0x10 // SHIFT_PRESSED
+	}
+	write := kernel.NewProc("WriteConsoleInputW")
+	if ok, _, err := write.Call(input.Fd(), uintptr(unsafe.Pointer(&event)), 1, uintptr(unsafe.Pointer(&count))); ok == 0 || count != 1 {
+		t.Fatal(err)
+	}
+	// A missing prompt must fail the test even if vfox also reported cancellation.
+	if err := cmd.Wait(); (err == nil) != (key == "S" && lockPath == "") {
+		t.Fatalf("unexpected vfox exit: %v", err)
+	}
+	if key == "s" && time.Since(start) < 19*time.Second {
+		t.Fatal("lowercase s must not answer the prompt")
+	}
+}
 
 // defaultProgramFiles is used when %ProgramFiles% is not set.
 const defaultProgramFiles = `C:\Program Files`

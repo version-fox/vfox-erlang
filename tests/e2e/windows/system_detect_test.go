@@ -66,7 +66,9 @@ func TestWindowsSystemDetect(t *testing.T) {
 	common.UseGlobal(t, sb, version)
 	common.AssertOTPRelease(t, sb, version)
 
+	checkRegistration(t, installDir, version, true)
 	common.Vfox(t, sb, "uninstall", "erlang@"+version)
+	checkRegistration(t, installDir, version, true)
 	// vfox removes only its link to a system install, never the install itself.
 	if _, err := os.Stat(filepath.Join(installDir, "bin", "erl.exe")); err != nil {
 		t.Fatalf("vfox uninstall removed the system Erlang/OTP: %v", err)

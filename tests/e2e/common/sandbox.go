@@ -72,20 +72,22 @@ func NewSandbox(t testing.TB) Sandbox {
 // vfox state inherited from an enclosing vfox shell (__VFOX_*) is dropped, so
 // that every `vfox activate` in a test starts clean. USE_PREBUILT_OTP is dropped
 // too, because a source-build test would otherwise silently become a prebuilt
-// one. A test that wants either passes it in extra.
+// one. Only the console test should request a cleanup prompt.
 func (sb Sandbox) Env(extra ...string) []string {
 	replaced := map[string]bool{
-		"VFOX_HOME":        true,
-		"HOME":             true,
-		"USERPROFILE":      true,
-		"USE_PREBUILT_OTP": true,
+		"VFOX_HOME":                     true,
+		"HOME":                          true,
+		"USERPROFILE":                   true,
+		"MISE_DATA_DIR":                 true,
+		"USE_PREBUILT_OTP":              true,
+		"VFOX_ASK_SKIP_WINDOWS_CLEANUP": true,
 	}
 	for _, kv := range extra {
 		replaced[envKey(kv)] = true
 	}
 
 	inherited := os.Environ()
-	env := make([]string, 0, len(inherited)+len(extra)+3)
+	env := make([]string, 0, len(inherited)+len(extra)+4)
 	for _, kv := range inherited {
 		key := envKey(kv)
 		if replaced[key] || strings.HasPrefix(key, "__VFOX_") {
@@ -97,6 +99,7 @@ func (sb Sandbox) Env(extra ...string) []string {
 		"VFOX_HOME="+sb.VfoxHome,
 		"HOME="+sb.Home,
 		"USERPROFILE="+sb.Home,
+		"MISE_DATA_DIR="+filepath.Join(sb.Home, ".local", "share", "mise"),
 	)
 	return append(env, extra...)
 }

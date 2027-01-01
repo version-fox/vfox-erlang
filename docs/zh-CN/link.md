@@ -27,12 +27,14 @@ vfox list erlang               # 链接的版本会被标记，并显示路径
 - 某个位置被视为一个安装，需要它包含 `bin/erl`（Windows 上为 `bin\erl.exe`）和 `releases/<release>/OTP_VERSION` 文件。检查的位置包括它本身，以及它下面的 `lib/erlang` 子目录。在 Linux 和 macOS 上，`bin/erl` 还必须有可执行权限：不能运行的文件不会被列出。
 - 版本名取自 `OTP_VERSION` 文件，例如 `26.2.3`。不加任何前缀。
 - 同一目录中有多个版本时，插件会按 `releases/start_erl.data` 的第二个字段查找正在使用的发行版，再读取对应的 `OTP_VERSION`。如果找不到这条记录，插件按搜索列表的规则从可读的版本号中选取最新正式版，只有候选版时选最新候选版。
-- 在 Linux 和 macOS 上，插件记录符号链接指向的实际目录。即使 mise 的 `26` 和 `latest` 以后指向 26.2.5，已链接的 `erlang@26.2.3` 仍会使用原目录。若已删除原目录，需要重新链接可用的版本。
+- 在 Linux、macOS 和 Windows 上，插件会解析符号链接和 Windows 目录联接（junction），即使目标不在扫描目录内，也会记录实际安装目录，而不是会变化的别名。即使 mise 后来改变了 `28` 或 `latest` 的指向，`erlang@28.1` 仍然使用原目录。无法解析的链接会被跳过。
 - 多个安装报告了同一个版本时，只提供一个：按版本和路径排序后的第一个。
 - vfox 已经安装或链接过的版本会被跳过。
 - 路径中含有 `.vfox` 目录的不会被扫描，因为这些是 vfox 自己管理的。
 
 ## 扫描的位置
+
+检测 [mise](mise.md) 时，插件依次取 `MISE_INSTALLS_DIR`、`MISE_DATA_DIR/installs`、`XDG_DATA_HOME/mise/installs` 中第一个已配置的目录，在其中查找 `erlang`。都未设置时使用下表中的平台默认目录。路径开头的 `~` 会展开为用户主目录；如果 `MISE_TILDE_HOME` 是绝对路径，则展开为该路径。运行 vfox 时请保持与 mise 相同的环境变量设置。
 
 Linux 和 macOS：
 
@@ -44,16 +46,16 @@ Linux 和 macOS：
 | `/opt/homebrew/opt/erlang`、`/usr/local/opt/erlang`、`/home/linuxbrew/.linuxbrew/opt/erlang` | Homebrew 的链接；OTP 根目录是其下的 `lib/erlang` |
 | `/opt/homebrew/Cellar/erlang/*`、`/usr/local/Cellar/erlang/*`、`/home/linuxbrew/.linuxbrew/Cellar/erlang/*` | Homebrew 中每个版本的目录 |
 | `~/.asdf/installs/erlang/*` | asdf |
-| `~/.local/share/mise/installs/erlang/*` | mise |
+| `~/.local/share/mise/installs/erlang/*` | mise 默认位置 |
 
-Windows：
+Windows 上，插件使用 Windows PowerShell 列出目录并解析链接：
 
 | 位置 | 说明 |
 | --- | --- |
 | `%ProgramFiles%` 和 `%ProgramFiles(x86)%` | 名字以 `Erlang OTP`（含空格）或 `erl` 开头的目录，大小写不敏感 |
-| `%USERPROFILE%\.local\share\mise\installs\erlang\*` | mise |
+| `%LOCALAPPDATA%\mise\installs\erlang\*` | mise 默认位置 |
 
-不在这些位置的安装不会被找到，需要按下面的方法手动链接。
+如果从这些位置找不到安装，请手动链接。
 
 ## 手动链接
 

@@ -52,6 +52,7 @@ func TestSandboxEnvPointsVfoxIntoTheSandbox(t *testing.T) {
 	t.Setenv("__VFOX_SHELL", "1")
 	t.Setenv("__VFOX_PID", "42")
 	t.Setenv("USE_PREBUILT_OTP", "ubuntu-22.04")
+	t.Setenv("VFOX_ASK_SKIP_WINDOWS_CLEANUP", "erlang@workcopy")
 	t.Setenv("MAKEFLAGS", "-j1")
 	sb := NewSandbox(t)
 
@@ -63,6 +64,7 @@ func TestSandboxEnvPointsVfoxIntoTheSandbox(t *testing.T) {
 	assertValues(t, env, "MAKEFLAGS", []string{"-j3"})
 	assertValues(t, env, "E2E_EXTRA", []string{"1"})
 	assertValues(t, env, "USE_PREBUILT_OTP", nil)
+	assertValues(t, env, "VFOX_ASK_SKIP_WINDOWS_CLEANUP", nil)
 	for _, kv := range env {
 		if key, _, _ := strings.Cut(kv, "="); strings.HasPrefix(key, "__VFOX_") {
 			t.Errorf("vfox shell state %q leaked into the sandbox environment", key)
