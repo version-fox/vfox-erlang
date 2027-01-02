@@ -4,6 +4,12 @@
 
 本文件按发布版本记录用户能察觉到的变化。已发布版本的发布说明以 [GitHub Releases](https://github.com/version-fox/vfox-erlang/releases) 为准。版本号后的日期是对应 GitHub Release 的发布日期（UTC）。
 
+## 未发布
+
+### 新增
+
+- 在 Windows 上，`vfox uninstall --skip-installer-cleanup` 可以[按完整名称删除一份 OTP 安装](windows.md#只为一份安装跳过清理)，跳过安装器清理。使用支持此选项的 vfox 时，插件会忽略 `VFOX_ASK_SKIP_WINDOWS_CLEANUP`。旧版 vfox 和 mise 仍保留控制台确认。
+
 ## 1.2.12（2027-01-01）
 
 ### 修复

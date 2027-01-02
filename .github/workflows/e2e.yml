@@ -84,7 +84,12 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: [windows-2022, windows-2025]
+        include:
+          - os: windows-2022
+            vfox: v1.1.1
+          # Pin version-fox/vfox#1362 for the native flag until v1.1.2 ships.
+          - os: windows-2025
+            vfox: v1.1.2-0.20270101082037-85706b91c328
     runs-on: ${{ matrix.os }}
     timeout-minutes: 90
     steps:
@@ -95,10 +100,11 @@ jobs:
         with:
           go-version: '1.27.1'
           cache: false
-      - name: Install vfox 1.1.1
+      - name: Install vfox ${{ matrix.vfox }}
         shell: pwsh
         run: |
-          go install github.com/version-fox/vfox@v1.1.1
+          go install github.com/version-fox/vfox@${{ matrix.vfox }}
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
           "$(go env GOPATH)\bin" | Out-File -FilePath $env:GITHUB_PATH -Encoding utf8 -Append
       - name: Run the Windows E2E suite
         shell: pwsh

@@ -28,6 +28,8 @@ PLUGIN.license = "Apache 2.0"
 PLUGIN.description =
     "Erlang/OTP vfox plugin, support for managing multiple Erlang/OTP versions in Windows & Unix-like systems."
 
+PLUGIN.canSkipInstallerCleanup = true
+
 --- !!! OPTIONAL !!!
 --[[
 NOTE:

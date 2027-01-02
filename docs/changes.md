@@ -4,6 +4,12 @@
 
 What changed in each release, as a user notices it. For published versions, the release notes on [GitHub Releases](https://github.com/version-fox/vfox-erlang/releases) are the reference. The date after each version is the date of its GitHub Release, in UTC.
 
+## Unreleased
+
+### Added
+
+- On Windows, `vfox uninstall --skip-installer-cleanup` can [remove one exact OTP installation](windows.md#skip-cleanup-for-one-installation) without running its installer cleanup. On vfox builds with this option, the plugin ignores `VFOX_ASK_SKIP_WINDOWS_CLEANUP`. Older vfox and mise keep the console prompt.
+
 ## 1.2.12 (2027-01-01)
 
 ### Fixed

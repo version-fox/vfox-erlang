@@ -70,7 +70,15 @@ If cleanup fails, close running Erlang programs and terminals using the director
 
 If Windows still blocks cleanup, you can ask to remove the SDK directory **including its uninstaller** without running the cleanup script. Windows may keep broken uninstall entries, shortcuts and file associations. Do not delete shared registry keys by hand.
 
-First check that your plugin supports this prompt. Older versions can ignore the variable and uninstall normally. Use the exact `name@version` in both places. With `vfox add --alias otp`, use `otp@25.3.2.12`, or `otp@workcopy` for a copy installed with `--as workcopy`. Under mise the variable uses `erlang@<version>` even if the tool has a different name.
+**Native vfox option.** If `vfox uninstall --help` lists `--skip-installer-cleanup` ([vfox 1.1.2+](https://github.com/version-fox/vfox/pull/1362)), use one exact installed name from `vfox list erlang`:
+
+```pwsh
+vfox uninstall --skip-installer-cleanup erlang@25.3.2.12
+```
+
+vfox warns you about the target directory and removes it **without a confirmation prompt**. An exact copy name such as `erlang@workcopy` from `install --as workcopy` works. Version aliases, prefixes, `latest` and linked versions do not. On these builds the plugin ignores `VFOX_ASK_SKIP_WINDOWS_CLEANUP`. Without the flag, cleanup runs normally and a failure still stops removal.
+
+**Older vfox and mise.** The console prompt requires vfox-erlang 1.2.12 or later. Earlier plugins can ignore the variable and uninstall normally. Use the exact `name@version` in both places. With `vfox add --alias otp`, use `otp@25.3.2.12`, or `otp@workcopy` for a copy installed with `--as workcopy`. Under mise the variable uses `erlang@<version>` even if the tool has a different name.
 
 Run one target at a time in a child process so the request expires with the command:
 
