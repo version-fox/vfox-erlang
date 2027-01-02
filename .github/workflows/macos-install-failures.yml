@@ -1,0 +1,65 @@
+# Copyright 2026 vfox-erlang contributors
+#
+# Licensed under the Apache License, Version 2.0 (the "License");
+# you may not use this file except in compliance with the License.
+# You may obtain a copy of the License at
+#
+#   http://www.apache.org/licenses/LICENSE-2.0
+#
+# Unless required by applicable law or agreed to in writing, software
+# distributed under the License is distributed on an "AS IS" BASIS,
+# WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+# See the License for the specific language governing permissions and
+# limitations under the License.
+
+name: macOS install failure probes
+on:
+  push:
+    branches: [verify/macos-install-failures-20270102]
+
+permissions:
+  contents: read
+
+jobs:
+  probe:
+    runs-on: macos-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version: '1.27.1'
+          cache: false
+      - name: Verify the release and build the pinned upstream revision
+        shell: bash
+        env:
+          GOTOOLCHAIN: local
+          GOPROXY: https://proxy.golang.org
+          GOSUMDB: sum.golang.org
+        run: |
+          test "$(uname -sm)" = 'Darwin arm64'
+          lab="$RUNNER_TEMP/vfox-mac"
+          mkdir -m 700 "$lab" "$lab/report" "$lab/release" "$lab/main"
+          sw_vers | tee "$lab/report/macos.txt"
+          uname -smr | tee -a "$lab/report/macos.txt"
+          archive=vfox_1.1.1_macos_aarch64
+          curl -qfsSL --retry 3 --proto '=https' --proto-redir '=https' \
+            "https://github.com/version-fox/vfox/releases/download/v1.1.1/$archive.tar.gz" -o "$lab/vfox.tgz"
+          echo "69eb342c4cddddfd57c24f70e36da72eb42746e8419ba155e2499019198d35a9  $lab/vfox.tgz" | shasum -a 256 -c -
+          tar -xzf "$lab/vfox.tgz" -C "$lab/release" --strip-components 1 "$archive/vfox"
+          rev=v1.1.2-0.20270102113423-26757a4cca93
+          GOBIN="$lab/main" go install -trimpath "github.com/version-fox/vfox@$rev"
+          go version -m "$lab/release/vfox" "$lab/main/vfox" > "$lab/report/binaries.txt"
+          grep -F 'vcs.revision=963f9417600f4a57cc31cefc2c556aba9663797e' "$lab/report/binaries.txt"
+          grep -F "$rev" "$lab/report/binaries.txt"
+      - name: Exercise released Erlang and Elixir plugins in disposable homes
+        run: python3 -I -u tests/macos_install_failures.py "$RUNNER_TEMP/vfox-mac"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with:
+          name: macos-install-evidence-${{ github.run_id }}-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/vfox-mac/report/
+          if-no-files-found: error
+          retention-days: 7
