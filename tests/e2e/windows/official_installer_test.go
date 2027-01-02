@@ -166,13 +166,19 @@ func TestWindowsOfficialInstaller(t *testing.T) {
 		}
 		checkRegistration(t, root(newer), newer, true)
 	}
-	ask("pipe", "")
-	ask("N", "")
-	ask("s", "") // Invalid key: let choice time out.
-	ask("S", versionDir)
-	ask("S", "")
+	nativeSkip := strings.Contains(common.Vfox(t, sb, "uninstall", "--help"), "--skip-installer-cleanup")
+	if nativeSkip {
+		t.Log(common.Vfox(t, sb, "uninstall", "--skip-installer-cleanup", "erlang@"+newer))
+		checkRegistration(t, root(newer), newer, true)
+	} else {
+		ask("pipe", "")
+		ask("N", "")
+		ask("s", "") // Invalid key: let choice time out.
+		ask("S", versionDir)
+		ask("S", "")
+	}
 	if _, err := os.Stat(versionDir); !os.IsNotExist(err) {
-		t.Fatalf("version directory survived confirmed skip: %v", err)
+		t.Fatalf("version directory survived skip: %v", err)
 	}
 	common.AssertOTPRelease(t, sb, version)
 	// Reinstall so the ordinary uninstall below cleans the records left behind.
@@ -214,13 +220,18 @@ func TestWindowsOfficialInstaller(t *testing.T) {
 			t.Fatalf("expected OTP 24 registration for %s: %v\n%s", uninstaller, err, entry)
 		}
 
-		// Accept the alias, but never let a CI environment confirm the skip.
 		env := legacy.Env("CI=1", "VFOX_ASK_SKIP_WINDOWS_CLEANUP="+target)
-		out, err := common.RunOutput(env, legacy.Work, bin, "uninstall", target)
-		if err == nil || !strings.Contains(out, "Cannot skip Windows installer cleanup in CI") {
-			t.Fatalf("expected the CI guard for %s: %v\n%s", target, err, out)
+		if nativeSkip {
+			// Without the flag a stale request cannot change normal cleanup.
+			common.VfoxWith(t, env, legacy.Work, "uninstall", target)
+		} else {
+			// Accept the alias, but never let a CI environment confirm the skip.
+			out, err := common.RunOutput(env, legacy.Work, bin, "uninstall", target)
+			if err == nil || !strings.Contains(out, "Cannot skip Windows installer cleanup in CI") {
+				t.Fatalf("expected the CI guard for %s: %v\n%s", target, err, out)
+			}
+			common.Vfox(t, legacy, "uninstall", target)
 		}
-		common.Vfox(t, legacy, "uninstall", target)
 		if entry, err := commandOutput("reg.exe", "query", key, "/reg:32"); err == nil {
 			t.Errorf("OTP 24 is still registered:\n%s", entry)
 		}

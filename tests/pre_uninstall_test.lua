@@ -12,7 +12,7 @@
 -- See the License for the specific language governing permissions and
 -- limitations under the License.
 
-local plugin = require("vfox.test").load({ os = "linux", arch = "amd64" })
+local host = require("vfox.test").load({ os = "linux", arch = "amd64" })
 -- vfox add --alias otp leaves main.name unchanged. Older releases allowed
 -- cmd metacharacters in the home directory.
 local sdk = [[C:\Users\A B!%TEMP%\版本\cache\otp\v-27.3.4\erlang-27.3.4]]
@@ -36,14 +36,17 @@ os.execute = function(command)
     return state.exit
 end
 
-plugin:PreUninstall(ctx)
+host:PreUninstall(ctx)
 assert(state.calls == 0, "Unix has no Windows installer")
 RUNTIME.osType = "windows"
 env.VFOX_ASK_SKIP_WINDOWS_CLEANUP = nil
-plugin:PreUninstall(ctx)
+host:PreUninstall(ctx)
 assert(state.calls == 1, "an unreadable uninstaller still needs an ownership check")
 
--- Even if a project requests the right version, only the console can approve.
+-- Exercise both protocols directly. The vfox.test proxy drops the flag on
+-- older hosts and supplies false for a missing flag on newer ones.
+local plugin = PLUGIN
+assert(plugin.canSkipInstallerCleanup == true, "vfox requires an explicit opt-in")
 io.open = function(path)
     if path == sdk .. [[\release\Uninstall.exe]] then
         return nil, "Access is denied"
@@ -72,7 +75,16 @@ io.popen = function(command)
         end,
     }
 end
+ctx.skipInstallerCleanup = true
+plugin:PreUninstall(ctx)
 env.VFOX_ASK_SKIP_WINDOWS_CLEANUP = target
+env.CI = "true"
+plugin:PreUninstall(ctx)
+assert(state.prompts == 0 and state.calls == 1, "the native flag bypasses both the prompt and PowerShell")
+
+-- On older hosts only the console can approve a request from the environment.
+env.CI = nil
+ctx.skipInstallerCleanup = nil
 plugin:PreUninstall(ctx)
 assert(state.prompts == 1 and state.calls == 1, "confirmed skip must not run PowerShell")
 
@@ -100,3 +112,12 @@ assert(state.calls == 1, "never fall back to cleanup on cancellation")
 env.VFOX_ASK_SKIP_WINDOWS_CLEANUP = nil
 state.exit = 1
 assert(not pcall(plugin.PreUninstall, plugin, ctx), "do not remove the SDK after cleanup failed")
+
+env.VFOX_ASK_SKIP_WINDOWS_CLEANUP = target
+state.choice = 2
+for _, flag in ipairs({ false, "true", 1 }) do
+    ctx.skipInstallerCleanup = flag
+    local calls = state.calls
+    local ok = pcall(plugin.PreUninstall, plugin, ctx)
+    assert(not ok and state.calls == calls + 1, "only boolean true can override a cleanup failure")
+end

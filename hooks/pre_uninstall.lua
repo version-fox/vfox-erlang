@@ -85,7 +85,12 @@ function PLUGIN:PreUninstall(ctx)
         end
         return
     end
-    local request = os.getenv("VFOX_ASK_SKIP_WINDOWS_CLEANUP")
+    -- vfox validates the exact target and warns the user. Only older vfox
+    -- and mise omit the flag and need the console fallback.
+    if ctx.skipInstallerCleanup == true then
+        return
+    end
+    local request = ctx.skipInstallerCleanup == nil and os.getenv("VFOX_ASK_SKIP_WINDOWS_CLEANUP")
     if request then
         return confirm_skip(ctx.main, request)
     end

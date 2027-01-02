@@ -63,11 +63,11 @@ go test -v -timeout 90m -run TestWindows ./windows
 
 The x64 suite also installs and removes OTP under `版本 (x86)` with a shared Start menu folder. It sets `Restricted` only in the child process and checks that another copy's shortcut survives. A separate check holds the version directory open until the installer has removed `erts-*`, then closes it and retries the uninstall.
 
-The suite installs OTP 24.3.4.6 with `--alias otp` and checks its versioned Installed apps entry before and after removal. A skip request for `otp@24.3.4.6` must reach the CI guard without deleting the SDK.
+The suite installs OTP 24.3.4.6 with `--alias otp` and checks its versioned Installed apps entry before and after removal. In CI, `VFOX_ASK_SKIP_WINDOWS_CLEANUP=otp@24.3.4.6` must cancel removal on vfox 1.1.1. A host with the native option must ignore the variable and clean up normally.
 
 The suite denies reads of `Uninstall.exe` while allowing deletion and checks that vfox keeps the SDK. It also adds another editor's `OpenWithProgids` entry, an external compiler and a custom open command. All three must survive removal of the SDK and its icons.
 
-The [skip-cleanup test](windows.md#skip-cleanup-for-one-installation) rejects a piped `S` even with a console attached. In separate private consoles it cancels with `N`, lets lowercase `s` time out, then confirms with `S` with and without a directory lock. It checks the registrations and the other OTP installation before reinstalling the removed version for normal cleanup.
+The [skip-cleanup test](windows.md#skip-cleanup-for-one-installation) uses `--skip-installer-cleanup` on `windows-2025` with the pinned build from [vfox #1362](https://github.com/version-fox/vfox/pull/1362). On `windows-2022`, vfox 1.1.1 exercises the console prompt: a piped `S` fails, `N` cancels, lowercase `s` times out and uppercase `S` confirms with and without a directory lock. Both runs check that only the requested directory disappears, the registrations and shortcuts remain and the other OTP installation runs. They then reinstall the removed version for normal cleanup.
 
 On a Windows arm64 machine, run the arm64 tests with `E2E_REQUIRE_ARM64=1`:
 

@@ -70,7 +70,15 @@ OTP 24 及更早版本的“已安装的应用”注册表项带有 OTP 和模�
 
 如果 Windows 仍然阻止清理，可以请求跳过清理脚本，直接删除 SDK 目录**及其中的卸载器**。Windows 可能留下失效的卸载记录、快捷方式和文件关联。请勿手动删除共享注册表项。
 
-请先确认插件支持此提示。旧版可能忽略变量，直接按原流程卸载。下例两处都要填写完整的 `名称@版本`。如果添加插件时用了 `--alias otp`，两处都填 `otp@25.3.2.12`；如果还用 `--as workcopy` 安装了副本，则填 `otp@workcopy`。在 mise 下，即使工具另有别名，变量仍填 `erlang@<版本>`。
+**vfox 原生选项。** 如果 `vfox uninstall --help` 列出了 `--skip-installer-cleanup`（[vfox 1.1.2 起支持](https://github.com/version-fox/vfox/pull/1362)），请从 `vfox list erlang` 中选取一个已安装版本，填写完整名称：
+
+```pwsh
+vfox uninstall --skip-installer-cleanup erlang@25.3.2.12
+```
+
+vfox 会显示目标目录和警告，随后直接删除目录，**不会再次要求确认**。用 `install --as workcopy` 安装的副本可以写成 `erlang@workcopy`。不接受版本别名、前缀、`latest` 或链接的版本。在这些 vfox 版本上，插件会忽略 `VFOX_ASK_SKIP_WINDOWS_CLEANUP`。不加该选项时仍会正常清理，清理失败就停止卸载。
+
+**旧版 vfox 和 mise。** 控制台确认需要 vfox-erlang 1.2.12 或更高版本。更早的插件可能忽略变量，直接按原流程卸载。下例两处都要填写完整的 `名称@版本`。如果添加插件时用了 `--alias otp`，两处都填 `otp@25.3.2.12`；如果还用 `--as workcopy` 安装了副本，则填 `otp@workcopy`。在 mise 下，即使工具另有别名，变量仍填 `erlang@<版本>`。
 
 一次只处理一个版本，在子进程中执行，让请求随命令结束而失效：
 
